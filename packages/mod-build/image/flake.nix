@@ -19,7 +19,7 @@
         pname = "tgg";
         version = "1.0.0";
         src = pkgs.fetchurl {
-          url = "https://github.com/texturesgg/texturesgg/releases/download/cli-v${version}/tgg-${version}-x86_64-unknown-linux-musl.tar.gz";
+          url = "https://assets.textures.gg/cli/${version}/tgg-${version}-x86_64-unknown-linux-musl.tar.gz";
           hash = "sha256-3iDQADeB+iVNVnBd8RFj+6/2+36zlLlpmVVNwaPdiec=";
         };
         installPhase = ''

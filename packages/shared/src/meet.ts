@@ -139,6 +139,8 @@ export type MeetPlayers = z.infer<typeof MeetPlayers>;
  * `set` and `players` see them as their defaults.
  */
 export const MeetQueueEntry = MeetQueueSummary.extend({
+  /** How many games are playing in this queue now. */
+  playing: z.number().int().min(0).default(0),
   /** How many games its matches have: a queue pairs two today. */
   players: MeetPlayers.default({ min: 2, max: 2 }),
   kind: MeetQueueKind.default("player"),

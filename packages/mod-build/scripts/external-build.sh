@@ -90,7 +90,7 @@ esac
 # tgg, pinned by version and SHA-256.
 tgg_name="tgg-$TGG_VERSION-$tgg_asset"
 curl -fsSL --retry 3 -o "$work/tgg.tar.gz" \
-  "https://github.com/texturesgg/texturesgg/releases/download/cli-v$TGG_VERSION/$tgg_name.tar.gz"
+  "https://assets.textures.gg/cli/$TGG_VERSION/$tgg_name.tar.gz"
 [ "$(sha256 "$work/tgg.tar.gz")" = "$tgg_sha" ] || {
   echo "external-build.sh: $tgg_name.tar.gz doesn't match its pinned SHA-256" >&2
   exit 1

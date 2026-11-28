@@ -36,11 +36,14 @@ export function listQueues(
     searching: rows
       .filter((row) => folds(row) && row.set === queue.set)
       .reduce((sum, row) => sum + row.searching, 0),
+    playing: rows
+      .filter((row) => folds(row) && row.set === queue.set)
+      .reduce((sum, row) => sum + row.playing, 0),
     mods: queue.mods,
     set: queue.set,
   }));
   const playerRows: MeetQueueEntry[] = rows
-    .filter((row) => row.searching > 0 && !folds(row))
+    .filter((row) => (row.searching > 0 || row.playing > 0) && !folds(row))
     .map((row) => ({
       kind: "player",
       mode: row.mode,
@@ -48,6 +51,7 @@ export function listQueues(
       players: QUEUE_PLAYERS,
       label: row.label,
       searching: row.searching,
+      playing: row.playing,
       mods: row.mods,
     }));
   return [...standingRows, ...playerRows].slice(0, limit);

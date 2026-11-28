@@ -32,6 +32,7 @@ export const QueueUpdate = z.object({
   mode: MeetMode,
   label: MeetQueueLabel,
   searching: z.number().int().min(0),
+  playing: z.number().int().min(0).default(0),
   set: MeetQueueSet.nullable().default(null),
   mods: MeetQueueMods.default([]),
 });
@@ -76,15 +77,27 @@ export class Directory extends DurableObject<MeetEnv> {
     await this.ctx.storage.put(`q:${row.key}`, row);
   }
 
-  /** The busiest queues with someone searching, up to `limit`. */
+  /** The busiest queues with someone searching or playing, up to `limit`. */
   async list(input: number): Promise<QueueListing[]> {
     const limit = ListLimit.parse(input);
     await this.prune(Date.now());
     return [...this.rows.values()]
-      .filter((r) => r.searching > 0)
-      .sort((a, b) => b.searching - a.searching || a.label.localeCompare(b.label))
+      .filter((r) => r.searching > 0 || r.playing > 0)
+      .sort(
+        (a, b) =>
+          b.searching + b.playing - (a.searching + a.playing) ||
+          b.searching - a.searching ||
+          a.label.localeCompare(b.label)
+      )
       .slice(0, limit)
-      .map(({ mode, label, searching, set, mods }) => ({ mode, label, searching, set, mods }));
+      .map(({ mode, label, searching, playing, set, mods }) => ({
+        mode,
+        label,
+        searching,
+        playing,
+        set,
+        mods,
+      }));
   }
 
   /** Counts one more relayed session today: false once `cap` is reached. */
@@ -103,7 +116,10 @@ export class Directory extends DurableObject<MeetEnv> {
   private async prune(now: number): Promise<void> {
     const gone: string[] = [];
     for (const row of this.rows.values()) {
-      if (now - row.updated > STALE_MS || (row.searching === 0 && now - row.updated > EMPTY_MS)) {
+      if (
+        now - row.updated > STALE_MS ||
+        (row.searching === 0 && row.playing === 0 && now - row.updated > EMPTY_MS)
+      ) {
         gone.push(row.key);
       }
     }

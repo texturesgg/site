@@ -74,6 +74,8 @@ const Attachment = z.object({
   /** The queue it's searching in. */
   search: z.object({ key: QueueKey, mode: MeetMode }).nullable(),
   match: QueueMatch.nullable(),
+  /** The queue this connection is actively playing a matched game in. */
+  playing: z.object({ key: QueueKey, since: z.number() }).nullable().default(null),
   /** After a failed match: searching this queue again before `until` starts
    * from `since`, the front. `requeues` counts them. */
   front: z
@@ -151,6 +153,7 @@ export class Player extends DurableObject<MeetEnv> {
       relayAt: 0,
       search: null,
       match: null,
+      playing: null,
       front: null,
       avoid: [],
       counts: null,
@@ -322,6 +325,7 @@ export class Player extends DurableObject<MeetEnv> {
       }
       case "room.leave":
         await this.leaveRoom(ws);
+        await this.leavePlaying(ws);
         return;
       case "room.lock":
         if (me.room !== null) await this.room(me.room).lock(me.id);
@@ -338,6 +342,7 @@ export class Player extends DurableObject<MeetEnv> {
         return;
       case "search.stop":
         await this.leaveQueue(ws);
+        await this.leavePlaying(ws);
         return;
       case "counts":
         await this.counts(ws, message.mode);
@@ -346,6 +351,11 @@ export class Player extends DurableObject<MeetEnv> {
         const match = this.currentMatch(me);
         if (match) {
           this.report("connected", message.how, me.nat, message.ms);
+          if (me.playing?.key !== match.key) {
+            if (me.playing !== null) await this.leavePlaying(ws);
+            this.update(ws, (a) => (a.playing = { key: match.key, since: Date.now() }));
+            await this.queue(match.key).playing(me.id, true);
+          }
         } else if (me.room !== null) {
           await this.room(me.room).report(me.id, {
             outcome: "connected",
@@ -359,6 +369,7 @@ export class Player extends DurableObject<MeetEnv> {
         const match = this.currentMatch(me);
         if (match) {
           this.report("failed", "", me.nat, 0);
+          await this.leavePlaying(ws);
           this.update(ws, (a) => {
             a.match = null;
             const avoid = [...a.avoid.filter((id) => !match.peers.includes(id)), ...match.peers];
@@ -486,7 +497,13 @@ export class Player extends DurableObject<MeetEnv> {
     }
     this.update(ws, (a) => {
       if (!front) a.front = null;
-      a.counts = { at: now, mode, label: result.label, searching: result.searching };
+      a.counts = {
+        at: now,
+        mode,
+        label: result.label,
+        searching: result.searching,
+        playing: result.playing,
+      };
     });
     send(ws, { type: "searching", mode, label: result.label, searching: result.searching });
   }
@@ -502,10 +519,10 @@ export class Player extends DurableObject<MeetEnv> {
     }
     const hello = await this.stored("hello", StoredHello);
     if (!hello || hello.version === "") return;
-    const { label, searching } = QueueCount.parse(
+    const { label, searching, playing } = QueueCount.parse(
       await this.queue(await this.key(hello, mode)).count()
     );
-    this.update(ws, (a) => (a.counts = { at: now, mode, label, searching }));
+    this.update(ws, (a) => (a.counts = { at: now, mode, label, searching, playing }));
     send(ws, { type: "counts", mode, label, searching });
   }
 
@@ -589,6 +606,7 @@ export class Player extends DurableObject<MeetEnv> {
   private async leaveAll(ws: WebSocket): Promise<void> {
     await this.leaveRoom(ws);
     await this.leaveQueue(ws);
+    await this.leavePlaying(ws);
   }
 
   private async leaveRoom(ws: WebSocket): Promise<void> {
@@ -605,6 +623,14 @@ export class Player extends DurableObject<MeetEnv> {
     const key = me.search.key;
     this.update(ws, (a) => (a.search = null));
     await this.queue(key).leave(me.id);
+  }
+
+  private async leavePlaying(ws: WebSocket): Promise<void> {
+    const me = attachment(ws);
+    if (!me || me.playing === null) return;
+    const key = me.playing.key;
+    this.update(ws, (a) => (a.playing = null));
+    await this.queue(key).playing(me.id, false);
   }
 }
 
