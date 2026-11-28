@@ -29,10 +29,16 @@ import { Candidates, Member, Nat, randomToken } from "./protocol";
  */
 
 export const MAX_WAITING = 512;
+/** Active players tracked per queue: hard cap alongside MAX_WAITING. */
+export const MAX_PLAYING = 2048;
 export const SEARCH_MS = 10 * 60 * 1000;
+/** Hard ceiling on how long an active-playing mark stays without refresh/leave. */
+export const PLAYING_MS = 2 * 60 * 60 * 1000;
 export const TICK_MS = 2000;
 export const MAX_IDLE_TICKS = 1800;
 export const DIRECTORY_MS = 10_000;
+/** Periodic Directory heartbeat while a queue has active players, below Directory's STALE_MS. */
+export const REFRESH_MS = 5 * 60 * 1000;
 /** How long before asking the API about the queue again: its name, set and mods. */
 export const LABEL_RETRY_MS = 10 * 60 * 1000;
 /** What a queue is called while the API can't name it. */
@@ -70,8 +76,12 @@ export const JoinRequest = z.object({
 });
 export type JoinRequest = z.infer<typeof JoinRequest>;
 
-/** The queue's name and how many are searching in it. */
-export const QueueCount = z.object({ label: MeetQueueLabel, searching: z.number().int().min(0) });
+/** The queue's name and how many are searching or playing in it. */
+export const QueueCount = z.object({
+  label: MeetQueueLabel,
+  searching: z.number().int().min(0),
+  playing: z.number().int().min(0).default(0),
+});
 export type QueueCount = z.infer<typeof QueueCount>;
 
 /** Queue -> Player DO: the answer to a join. */
@@ -117,12 +127,16 @@ const Meta = z.object({
   /** When the Directory last heard the count, and what it heard. */
   sentAt: z.number(),
   sent: z.number().int(),
+  sentPlaying: z.number().int().default(-1),
   ticks: z.number().int().min(0),
 });
 type Meta = z.infer<typeof Meta>;
 
+const ActivePlayer = z.object({ id: Member.shape.id, since: z.number() });
+
 export class Queue extends DurableObject<MeetEnv> {
   private entries = new Map<string, Entry>();
+  private active = new Map<string, number>();
   private meta: Meta | null = null;
 
   constructor(ctx: DurableObjectState, env: MeetEnv) {
@@ -134,6 +148,11 @@ export class Queue extends DurableObject<MeetEnv> {
       for (const value of stored.values()) {
         const entry = Entry.safeParse(value);
         if (entry.success) this.entries.set(entry.data.id, entry.data);
+      }
+      const playing = await ctx.storage.list({ prefix: "p:" });
+      for (const value of playing.values()) {
+        const row = ActivePlayer.safeParse(value);
+        if (row.success) this.active.set(row.data.id, row.data.since);
       }
     });
   }
@@ -150,6 +169,7 @@ export class Queue extends DurableObject<MeetEnv> {
       mods: [],
       sentAt: 0,
       sent: -1,
+      sentPlaying: -1,
       ticks: 0,
     });
     if (!this.entries.has(entry.id) && this.entries.size >= MAX_WAITING) {
@@ -179,8 +199,28 @@ export class Queue extends DurableObject<MeetEnv> {
     await this.save();
   }
 
+  /** Marks a player as actively playing in a match from this queue, or done. */
+  async playing(idInput: string, activeInput: boolean): Promise<void> {
+    const id = Member.shape.id.parse(idInput);
+    const isActive = z.boolean().parse(activeInput);
+    if (isActive) {
+      if (!this.active.has(id) && this.active.size >= MAX_PLAYING) return;
+      const since = Date.now();
+      this.active.set(id, since);
+      await this.ctx.storage.put(`p:${id}`, { id, since });
+    } else {
+      if (!this.active.delete(id)) return;
+      await this.ctx.storage.delete(`p:${id}`);
+    }
+    await this.save();
+  }
+
   count(): QueueCount {
-    return { label: this.meta?.label ?? UNNAMED, searching: this.entries.size };
+    return {
+      label: this.meta?.label ?? UNNAMED,
+      searching: this.entries.size,
+      playing: this.active.size,
+    };
   }
 
   async alarm(): Promise<void> {
@@ -198,6 +238,14 @@ export class Queue extends DurableObject<MeetEnv> {
     }
     for (const entry of ended) this.entries.delete(entry.id);
     await this.deleteEntries(ended.map((e) => e.id));
+    const stalePlaying: string[] = [];
+    for (const [id, since] of this.active) {
+      if (now - since >= PLAYING_MS) stalePlaying.push(id);
+    }
+    for (const id of stalePlaying) this.active.delete(id);
+    for (let i = 0; i < stalePlaying.length; i += DELETE_BATCH) {
+      await this.ctx.storage.delete(stalePlaying.slice(i, i + DELETE_BATCH).map((id) => `p:${id}`));
+    }
     await Promise.all(
       ended.map((e) =>
         this.player(e.id).searchEnded({
@@ -277,8 +325,12 @@ export class Queue extends DurableObject<MeetEnv> {
     if (!meta) return;
     const now = Date.now();
     const searching = this.entries.size;
-    if (searching !== meta.sent && now - meta.sentAt >= DIRECTORY_MS) {
+    const playing = this.active.size;
+    const changed = searching !== meta.sent || playing !== meta.sentPlaying;
+    const refresh = (searching > 0 || playing > 0) && now - meta.sentAt >= REFRESH_MS;
+    if ((changed && now - meta.sentAt >= DIRECTORY_MS) || refresh) {
       meta.sent = searching;
+      meta.sentPlaying = playing;
       meta.sentAt = now;
       try {
         await this.directory().update({
@@ -296,8 +348,13 @@ export class Queue extends DurableObject<MeetEnv> {
 
     let next = Infinity;
     if (searching >= 2) next = now + TICK_MS;
-    if (searching !== meta.sent) next = Math.min(next, meta.sentAt + DIRECTORY_MS);
+    if (searching !== meta.sent || playing !== meta.sentPlaying) {
+      next = Math.min(next, meta.sentAt + DIRECTORY_MS);
+    } else if (searching > 0 || playing > 0) {
+      next = Math.min(next, meta.sentAt + REFRESH_MS);
+    }
     for (const entry of this.entries.values()) next = Math.min(next, entry.since + SEARCH_MS);
+    for (const since of this.active.values()) next = Math.min(next, since + PLAYING_MS);
     if (next === Infinity) {
       await this.ctx.storage.deleteAlarm();
     } else {

@@ -366,6 +366,7 @@ describe("the list of queues", () => {
       ...standing,
       label: "Doubles",
       searching: 0,
+      playing: 0,
       mods: [{ id: "tgg.doubles", version: "1.0.0" }],
       set: "doubles",
     });
@@ -375,9 +376,52 @@ describe("the list of queues", () => {
       mode_label: "VS Mode",
       label: "These mods",
       searching: 1,
+      playing: 0,
       mods: [],
       players: pair,
     });
+    a.close();
+  });
+
+  it("tracks playing counts on connected queue matches and clears them on leave/close", async () => {
+    const v = "1234567890abcdef";
+    const [a, b] = await Promise.all([Game.open("playA"), Game.open("playB")]);
+    a.ready(v);
+    b.ready(v);
+    await a.search();
+    await b.search();
+    await Promise.all([a.meet(), b.meet()]);
+
+    a.send({ type: "connected", how: "local", ms: 12 });
+    b.send({ type: "connected", how: "local", ms: 14 });
+    await settle();
+    const q = await queueOf(v);
+    expect(await q.count()).toMatchObject({ searching: 0, playing: 2 });
+
+    // Advance past DIRECTORY_MS so the Queue alarm flushes the updated playing count to Directory.
+    later(15_000);
+    await runDurableObjectAlarm(q);
+    const listed = await list(12);
+    expect(listed).toContainEqual({
+      kind: "player",
+      mode: "vs",
+      mode_label: "VS Mode",
+      label: "These mods",
+      searching: 0,
+      playing: 2,
+      mods: [],
+      players: pair,
+    });
+
+    // Leaving via room.leave (what direct-connect's meet_leave sends) clears player A.
+    a.send({ type: "room.leave" });
+    await settle();
+    expect(await q.count()).toMatchObject({ searching: 0, playing: 1 });
+
+    // Closing player B's socket clears player B.
+    b.close();
+    await settle();
+    expect(await q.count()).toMatchObject({ searching: 0, playing: 0 });
     a.close();
   });
 

@@ -81,10 +81,20 @@ async function fetchQueues(): Promise<MeetQueueEntry[]> {
   return MeetQueuesResponse.parse(await response.json()).queues;
 }
 
+function queueCounts(queue: MeetQueueEntry): string {
+  if (queue.searching > 0 && queue.playing > 0) {
+    return `${queue.searching} searching · ${queue.playing} playing`;
+  }
+  if (queue.playing > 0) {
+    return `${queue.playing} playing`;
+  }
+  return `${queue.searching} searching`;
+}
+
 /**
  * The game's matchmaking queues: the standing ones (Competitive) always, then
- * any others someone is searching in, each with how many are searching. One
- * quiet line when there are none, nothing when the list can't load.
+ * any others someone is searching or playing in. One quiet line when there are
+ * none, nothing when the list can't load.
  */
 export function FindMatch() {
   const { data } = useQuery({
@@ -94,7 +104,9 @@ export function FindMatch() {
     retry: false,
   });
   if (!data) return null;
-  const queues = data.filter((queue) => queue.kind === "standing" || queue.searching > 0);
+  const queues = data.filter(
+    (queue) => queue.kind === "standing" || queue.searching > 0 || queue.playing > 0
+  );
 
   if (queues.length === 0) {
     return (
@@ -110,31 +122,31 @@ export function FindMatch() {
         Find a match
       </h2>
       <ul {...stylex.props(styles.list)}>
-        {queues.map((queue) => (
-          <li key={`${queue.mode} ${queue.label}`} {...stylex.props(styles.row)}>
-            {queue.set ? (
-              <Link
-                to="/games/$slug/sets/$setName"
-                params={{ slug: PRIMARY_GAME_SLUG, setName: queue.set }}
-                {...stylex.props(styles.label, styles.setLink, shared.focusRing)}
-              >
-                {queue.label}
-              </Link>
-            ) : (
-              <span {...stylex.props(styles.label)}>{queue.label}</span>
-            )}
-            <span {...stylex.props(styles.mode)}>
-              {queue.mode_label ?? meetModeLabel(queue.mode)}
-            </span>
-            <span {...stylex.props(styles.searching, queue.searching === 0 && styles.nobody)}>
-              <span
-                {...stylex.props(queue.searching > 0 ? styles.dot : styles.quietDot)}
-                aria-hidden="true"
-              />
-              {queue.searching} searching
-            </span>
-          </li>
-        ))}
+        {queues.map((queue) => {
+          const active = queue.searching > 0 || queue.playing > 0;
+          return (
+            <li key={`${queue.mode} ${queue.label}`} {...stylex.props(styles.row)}>
+              {queue.set ? (
+                <Link
+                  to="/games/$slug/sets/$setName"
+                  params={{ slug: PRIMARY_GAME_SLUG, setName: queue.set }}
+                  {...stylex.props(styles.label, styles.setLink, shared.focusRing)}
+                >
+                  {queue.label}
+                </Link>
+              ) : (
+                <span {...stylex.props(styles.label)}>{queue.label}</span>
+              )}
+              <span {...stylex.props(styles.mode)}>
+                {queue.mode_label ?? meetModeLabel(queue.mode)}
+              </span>
+              <span {...stylex.props(styles.searching, !active && styles.nobody)}>
+                <span {...stylex.props(active ? styles.dot : styles.quietDot)} aria-hidden="true" />
+                {queueCounts(queue)}
+              </span>
+            </li>
+          );
+        })}
       </ul>
       <p {...stylex.props(styles.how)}>In the game, open Online and pick Find a match.</p>
     </section>

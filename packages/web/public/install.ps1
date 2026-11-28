@@ -1,4 +1,4 @@
-# Installs tgg, the textures.gg command line, from its GitHub releases:
+# Installs tgg, the textures.gg command line, from textures.gg:
 #
 #   irm https://textures.gg/install.ps1 | iex
 #
@@ -21,7 +21,7 @@
   }
   $platform = 'x86_64-pc-windows-msvc'
   $name = "tgg-$version-$platform"
-  $base = "https://github.com/texturesgg/texturesgg/releases/download/cli-v$version"
+  $base = "https://assets.textures.gg/cli/$version"
 
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
   New-Item -ItemType Directory $tmp | Out-Null

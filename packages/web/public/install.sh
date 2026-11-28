@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs tgg, the textures.gg command line, from its GitHub releases:
+# Installs tgg, the textures.gg command line, from textures.gg:
 #
 #   curl -fsSL https://textures.gg/install.sh | sh
 #
@@ -30,7 +30,7 @@ main() {
     [ -n "$version" ] || fail "couldn't find the latest tgg version"
   fi
   name="tgg-$version-$platform"
-  base="https://github.com/texturesgg/texturesgg/releases/download/cli-v$version"
+  base="https://assets.textures.gg/cli/$version"
 
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
