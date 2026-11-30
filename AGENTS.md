@@ -1,11 +1,10 @@
 # AGENTS.md
 
-Rules for agents working in this repository. The workspace guide in
-`~/dev/AGENTS.md` applies too; this file overrides it where they differ.
+Rules for agents working in this repository.
 
 Platform-wide facts (the other repositories, the merge and release policy for
-every repo, mod platform rules, identity, copy, test machines) are in the
-"Platform overview" section of `../core/AGENTS.md`. Read it first.
+every repo, mod platform rules, identity, copy) are in the "Platform overview"
+section of `../core/AGENTS.md`. Read it first.
 
 This repository is `texturesgg/site` (public): textures.gg on Cloudflare, the
 code-mod registry and builder, and the meeting point for online play
@@ -37,9 +36,6 @@ code-mod registry and builder, and the meeting point for online play
   `gh stack submit --auto --open` (ready, not draft). Stack layers that build
   on an open PR; after a lower layer merges, `gh stack sync` and check
   `git log origin/main`.
-- This checkout has two remotes (`origin` and the archived `saavylab`), so
-  give gh stack the push remote:
-  `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.pushDefault GIT_CONFIG_VALUE_0=origin gh stack submit --auto --open`.
 - A PR with a visible change carries screenshots in its description: desktop
   and phone, before and after where it applies. `gh` can't upload images:
   use the browse skill on the PR page (session allowlisted to github.com),
@@ -79,8 +75,8 @@ code-mod registry and builder, and the meeting point for online play
 - Build from the primitives and patterns in `packages/web/src/ui/` and follow
   `docs/DESIGN_SYSTEM.md`. Check the result in a browser.
 - The site is a catalog for many games, Melee first. Copy stays restrained,
-  never "punchy" hero text. The owner dislikes the look of Nexus Mods,
-  Thunderstore, itch.io and Letterboxd.
+  never "punchy" hero text. Keep the layout clean and understated; avoid
+  cluttered mod-portal chrome.
 - Sign-in and sign-up stay one email-first dialog with one password field. Fix
   dead ends there (such as better-auth's duplicate sign-up response) with the
   `emailAndPassword.onExistingUserSignUp` hook in `packages/api/src/lib/auth.ts`
