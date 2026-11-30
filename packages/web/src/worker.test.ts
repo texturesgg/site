@@ -500,4 +500,65 @@ describe("code mod links", () => {
       '<link rel="canonical" href="https://textures.gg/docs/mods/latest/guides/hud" />'
     );
   });
+
+  it("gates Advent 2026 Open Graph tags by unlock date and attaches the mod card once open", async () => {
+    const blackIce: ModShare = {
+      ...mod,
+      id: "tgg.black-ice",
+      name: "Black Ice",
+      version: "1.0.0",
+    };
+    const adventEnv: WorkerEnv = {
+      ...flagOff,
+      API: {
+        ...flagOff.API,
+        getModShare: async (id) => (id === "tgg.black-ice" ? blackIce : null),
+      },
+    };
+    const ctx = { waitUntil: () => undefined };
+
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-11-30T20:00:00Z"));
+      const locked = await worker.fetch(
+        new Request("https://textures.gg/advent-2026/1", {
+          headers: { "user-agent": "Twitterbot/1.0" },
+        }),
+        adventEnv,
+        ctx
+      );
+      expect(locked.status).toBe(200);
+      const lockedHtml = await locked.text();
+      expect(lockedHtml).toContain("<title>Day 1 - Advent of Mods 2026 - textures.gg</title>");
+      expect(lockedHtml).not.toContain("Black Ice");
+
+      vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+      const unlocked = await worker.fetch(
+        new Request("https://textures.gg/advent-2026/1", {
+          headers: { "user-agent": "Twitterbot/1.0" },
+        }),
+        adventEnv,
+        ctx
+      );
+      expect(unlocked.status).toBe(200);
+      const unlockedHtml = await unlocked.text();
+      expect(unlockedHtml).toContain(
+        "<title>Day 1: Black Ice - Advent of Mods 2026 - textures.gg</title>"
+      );
+      expect(unlockedHtml).toContain(
+        '<meta property="og:image" content="https://textures.gg/cards/mods/tgg.black-ice.png?v=1.0.0" />'
+      );
+
+      const invalid = await worker.fetch(
+        new Request("https://textures.gg/advent-2026/26", {
+          headers: { "user-agent": "Twitterbot/1.0" },
+        }),
+        adventEnv,
+        ctx
+      );
+      expect(invalid.status).toBe(404);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

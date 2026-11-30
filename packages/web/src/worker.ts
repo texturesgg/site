@@ -28,6 +28,7 @@ import {
 import { ModDocsWanted } from "@vgskins/shared/mod-docs";
 import type { CardInput } from "./share-card/card";
 import { modCard, modDescription, setCard, setDescription } from "./share-card/view";
+import { getAdventDayMeta, isDayUnlocked } from "./content/advent-2026/meta";
 
 // Headers that are safe for every response. A full Content-Security-Policy
 // (scripts, fonts, Turnstile, avatars, API and asset origins) should be rolled
@@ -551,6 +552,11 @@ const STATIC_OG: Readonly<Record<string, Omit<OgData, "url">>> = {
     description:
       "Make a Melee mod for tgg-melee. Entries and voting run Dec 4 to Dec 18, 2026. The top three share $500: $250, $150 and $100.",
   },
+  "/advent-2026": {
+    title: "Advent of Mods 2026 - textures.gg",
+    description:
+      "25 days of small Luau Melee mods and mini-guides for tgg-melee, Dec 1 through Dec 25, 2026.",
+  },
   "/legal/terms": {
     title: "Terms of service - textures.gg",
     description: "Terms governing your use of textures.gg.",
@@ -578,6 +584,35 @@ async function getOgDataForPath(
   const staticPage = STATIC_OG[normalized];
   if (staticPage) {
     return { ...staticPage, url: `${SITE}${normalized}` };
+  }
+
+  // /advent-2026/:day
+  const adventMatch = normalized.match(/^\/advent-2026\/([^/]+)$/);
+  if (adventMatch) {
+    const entry = getAdventDayMeta(adventMatch[1]);
+    if (!entry) return "not-found";
+    const url = `${SITE}/advent-2026/${entry.day}`;
+    if (!entry.published || !isDayUnlocked(entry)) {
+      return {
+        title: `Day ${entry.day} - Advent of Mods 2026 - textures.gg`,
+        description: `Day ${entry.day} of Advent of Mods 2026 opens on ${entry.dateLabel}.`,
+        url,
+      };
+    }
+    const mod = await loadShare(() => api.getModShare(entry.modId), NullableModShare, {
+      modId: entry.modId,
+    });
+    return {
+      title: `Day ${entry.day}: ${entry.title} - Advent of Mods 2026 - textures.gg`,
+      description: entry.summary,
+      url,
+      ...(mod
+        ? {
+            image: `${origin}/cards/mods/${encodeURIComponent(mod.id)}.png?v=${encodeURIComponent(mod.version)}`,
+            twitterCard: "summary_large_image" as const,
+          }
+        : {}),
+    };
   }
 
   // /docs/mods, /docs/mods/:version, /docs/mods/:version/*
@@ -675,6 +710,7 @@ export function buildSitemapXml(data: PublicSitemap): string {
   // Code mods, sets, mod docs, and the competition (empty while code mods are off for people signed out)
   if (data.mods.length > 0 || data.sets.length > 0 || data.docs.length > 0) {
     entry(`${BASE}/competition`, "0.7");
+    entry(`${BASE}/advent-2026`, "0.7");
   }
   for (const mod of data.mods) {
     entry(`${BASE}/games/${PRIMARY_GAME_SLUG}/mods/${mod.id}`, "0.8", formatDate(mod.updatedAt));
