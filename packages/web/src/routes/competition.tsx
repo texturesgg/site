@@ -208,8 +208,9 @@ function Competition() {
               Not sure where to start? Look at the{" "}
               <TextLink to="/games/$slug/mods" params={{ slug: PRIMARY_GAME_SLUG }}>
                 mods already up
-              </TextLink>
-              .
+              </TextLink>{" "}
+              or follow <TextLink to="/advent-2026">Advent of Mods 2026</TextLink> for a small Luau
+              mod and walkthrough every day in December.
             </p>
           </ArticleSection>
 
