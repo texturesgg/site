@@ -143,7 +143,19 @@ export function MakerReleases({
       )}
       {mod.mine && <Publish />}
       {mod.releases.length === 0 ? (
-        <EmptyState title="No releases yet" />
+        Date.now() - new Date(mod.createdAt).getTime() < 3 * 60 * 1000 ? (
+          <div {...stylex.props(styles.card)}>
+            <div {...stylex.props(styles.row)}>
+              <span {...stylex.props(styles.buildName)}>Starting checks…</span>
+              <Badge tone="accent">Pending</Badge>
+            </div>
+            <p {...stylex.props(styles.muted)}>
+              If you just ran tgg mod publish, your release will appear here in a few seconds.
+            </p>
+          </div>
+        ) : (
+          <EmptyState title="No releases yet" />
+        )
       ) : (
         mod.releases.map((release) => (
           <ReleaseCard

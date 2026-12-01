@@ -331,8 +331,14 @@ const app = new Hono<HonoEnv>()
       ]);
       logger.info({ userId: user.id, codeModId: mod.id }, "Code mod push token minted");
       c.header("Cache-Control", "no-store");
+      const siteBase = c.env.SITE_BASE_URL.replace(/\/$/, "");
       return c.json(
-        { remote: info.remote, token: token.plaintext, expiresAt: token.expiresAt },
+        {
+          remote: info.remote,
+          token: token.plaintext,
+          expiresAt: token.expiresAt,
+          url: `${siteBase}/games/${mod.gameId}/mods/${mod.slug}`,
+        },
         200
       );
     }
