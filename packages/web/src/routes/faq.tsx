@@ -24,8 +24,8 @@ export const Route = createFileRoute("/faq")({
 });
 
 const TOPICS = [
-  { id: "slippi", label: "Slippi Ranked & Unranked" },
   { id: "why-another-port", label: "Why another port?" },
+  { id: "slippi", label: "Slippi Ranked & Unranked" },
   { id: "iso", label: "Melee ISOs" },
   { id: "mod-safety", label: "Mod classes & cheating online" },
   { id: "skins-in-slippi", label: "Using skins in Slippi" },
@@ -87,25 +87,6 @@ function Faq() {
             </ul>
           </nav>
 
-          <ArticleSection
-            id="slippi"
-            title="Why doesn't tgg-melee connect to Slippi Ranked or Unranked?"
-          >
-            <p>
-              Fizzi has asked other projects not to connect to Slippi&apos;s matchmaking servers,
-              and we respect that. <Code>tgg-melee</Code> runs its own matchmaking and room-code
-              service (<Code>meet.textures.gg</Code>) instead of pointing at Slippi&apos;s
-              infrastructure.
-            </p>
-            <p>
-              Because netplay in <Code>tgg-melee</Code> is a regular mod rather than hardcoded into
-              the binary, the architecture stays cleanly separated. Once <Code>tgg-melee</Code> is
-              out in the open and people can inspect its mod classes, determinism checks, and source
-              verification, we&apos;d love to talk with the Slippi team about an official
-              collaboration if they&apos;re ever interested.
-            </p>
-          </ArticleSection>
-
           <ArticleSection id="why-another-port" title="Why another Melee port?">
             <p>
               Dolphin and Slippi emulate GameCube hardware. Native ports compile the Melee
@@ -123,6 +104,25 @@ function Faq() {
               netplay, replays, skins, and training drills are all normal mods, and anyone can build
               new gameplay rules, HUD overlays, custom menus, or modes in Luau (hot reload, no
               compiler) or C without forking the game.
+            </p>
+          </ArticleSection>
+
+          <ArticleSection
+            id="slippi"
+            title="Why doesn't tgg-melee connect to Slippi Ranked or Unranked?"
+          >
+            <p>
+              Fizzi has asked other projects not to connect to Slippi&apos;s matchmaking servers,
+              and we respect that. <Code>tgg-melee</Code> runs its own matchmaking and room-code
+              service (<Code>meet.textures.gg</Code>) instead of pointing at Slippi&apos;s
+              infrastructure.
+            </p>
+            <p>
+              Because netplay in <Code>tgg-melee</Code> is a regular mod rather than hardcoded into
+              the binary, the architecture stays cleanly separated. Once <Code>tgg-melee</Code> is
+              out in the open and people can inspect its mod classes, determinism checks, and source
+              verification, we&apos;d love to talk with the Slippi team about an official
+              collaboration if they&apos;re ever interested.
             </p>
           </ArticleSection>
 
