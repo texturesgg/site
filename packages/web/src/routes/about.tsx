@@ -40,7 +40,7 @@ function About() {
         title="About textures.gg"
         description={
           codeMods
-            ? "Textures, code mods, and native online play for Super Smash Bros. Melee."
+            ? "Texture packs, custom skins, and Luau/C code mods for Super Smash Bros. Melee."
             : "A community platform for finding and sharing texture mods, built by the community, for the community."
         }
       />

@@ -74,7 +74,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content: loaderData?.codeMods
-          ? "Browse Super Smash Bros. Melee texture packs, custom skins, and tgg-melee code mods. Free downloads, community uploads, and native online play."
+          ? "Browse Super Smash Bros. Melee texture packs, custom skins, and Luau/C code mods for tgg-melee. Free downloads and community uploads."
           : "Browse thousands of Super Smash Bros. Melee texture mods, custom character skins, and stage retextures. Free downloads and community uploads.",
       },
     ],
@@ -191,7 +191,7 @@ function HomePage() {
         title={codeMods ? "Textures, skins, and code mods" : "Texture mods and custom skins"}
         description={
           codeMods
-            ? `Community texture packs, code mods, and native online play for ${listNames(gameNames)}.`
+            ? `Community texture packs, custom skins, and Luau/C code mods for ${listNames(gameNames)}.`
             : `A community archive for ${listNames(gameNames)}.`
         }
       >
