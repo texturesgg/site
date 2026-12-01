@@ -246,6 +246,7 @@ export async function refreshPackProcessingStatus(
 }
 
 const IMAGE_VARIANTS = [
+  { suffix: "xs", width: 128, height: 112 },
   { suffix: "sm", width: 400, height: 350 },
   { suffix: "md", width: 800, height: 700 },
 ] as const;
@@ -281,8 +282,7 @@ async function optimizeImages(message: OptimizeImagesMessage, env: Env) {
     const rawObject = await env.BUCKET.get(rawKey);
     if (!rawObject) {
       const existingOutputs = await Promise.all([
-        env.BUCKET.head(`${basePath}_sm.webp`),
-        env.BUCKET.head(`${basePath}_md.webp`),
+        ...IMAGE_VARIANTS.map((variant) => env.BUCKET.head(`${basePath}_${variant.suffix}.webp`)),
         env.BUCKET.head(`${basePath}_full.webp`),
       ]);
       if (existingOutputs.every(Boolean)) {
