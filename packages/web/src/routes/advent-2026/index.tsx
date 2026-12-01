@@ -172,14 +172,14 @@ function AdventIndex() {
             Competitive.
           </p>
           <InstallActions
-            href={appLinks.set("advent")}
+            href={appLinks.set("advent-2026")}
             label="Install the Advent set in the textures.gg app"
-            command="tgg set get advent"
+            command="tgg set get advent-2026"
           />
           <div {...stylex.props(styles.linksRow)}>
             <TextLink
               to="/games/$slug/sets/$setName"
-              params={{ slug: PRIMARY_GAME_SLUG, setName: "advent" }}
+              params={{ slug: PRIMARY_GAME_SLUG, setName: "advent-2026" }}
             >
               View Advent set
             </TextLink>

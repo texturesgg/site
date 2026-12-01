@@ -332,7 +332,7 @@ function AdventDayPage() {
               {entry.kind !== "display" && (
                 <TextLink
                   to="/games/$slug/sets/$setName"
-                  params={{ slug: PRIMARY_GAME_SLUG, setName: "advent" }}
+                  params={{ slug: PRIMARY_GAME_SLUG, setName: "advent-2026" }}
                 >
                   Rolling Advent queue set
                 </TextLink>
