@@ -1,10 +1,10 @@
 [
   {
-    "version": "1.0.0-rc.6",
+    "version": "1.0.0",
     "sdks": {
-      "x86_64-linux-gnu": "53aa76a6a010270c7103338d46cc0ddb65aaf22bc1d3af36186b13dce23b06d7",
-      "x86_64-windows-gnu": "28cefa4da5afd976a12b98dd70b9d8093193c622d631965bc7b61b009d83be50",
-      "aarch64-apple-darwin": "41be19c9b460c412b22eea78a2d496c06cfeea27107e44fd93b918134c80e338"
+      "x86_64-linux-gnu": "a805d6328066fc5e5b4c8c4cd09e76f4342cf1aa5b4e05ec69dd4697127af67b",
+      "x86_64-windows-gnu": "f6fc55f2972ad7d7592b163a708e6cc6bd172fdb546ec82d834118548fb406d0",
+      "aarch64-apple-darwin": "32194b57fe1c59a34aeb4e43e025cac0332a9b6fccee55bd2bb540da8b771b55"
     }
   }
 ]
