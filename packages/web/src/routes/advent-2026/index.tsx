@@ -174,7 +174,7 @@ function AdventIndex() {
           <InstallActions
             href={appLinks.set("advent")}
             label="Install the Advent set in the textures.gg app"
-            command="tgg set add advent"
+            command="tgg set get advent"
           />
           <div {...stylex.props(styles.linksRow)}>
             <TextLink
