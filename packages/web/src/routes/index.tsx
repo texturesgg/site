@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { featureFlag, useFeatureFlag } from "@/lib/feature-flags";
 import { CreatorCard } from "@/ui/patterns/CreatorCard";
+import { DecemberEvents } from "@/ui/patterns/DecemberEvents";
 import { layout } from "@/ui/patterns/layout";
 import { PackRail, Rail } from "@/ui/patterns/PackRail";
 import { PageHeader } from "@/ui/patterns/PageHeader";
@@ -220,6 +221,8 @@ function HomePage() {
           )}
         </div>
       </PageHeader>
+
+      {codeMods && <DecemberEvents />}
 
       {codeMods && primary && sets.length > 0 && (
         <section aria-labelledby="sets-heading" {...stylex.props(styles.group)}>

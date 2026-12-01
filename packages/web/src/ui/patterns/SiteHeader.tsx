@@ -20,6 +20,7 @@ import { layout } from "./layout";
 import { PRIMARY_GAME_SLUG } from "@vgskins/shared";
 
 const WIDE = "@media (min-width: 768px)";
+const DESKTOP = "@media (min-width: 1024px)";
 
 const styles = stylex.create({
   header: {
@@ -38,7 +39,7 @@ const styles = stylex.create({
     gap: space.md,
     height: "68px",
   },
-  left: { display: "flex", alignItems: "center", gap: space.xl },
+  left: { display: "flex", alignItems: "center", gap: { default: space.lg, [DESKTOP]: space.xl } },
   logo: {
     fontFamily: font.sans,
     fontSize: text.h3,
@@ -51,7 +52,11 @@ const styles = stylex.create({
     outlineOffset: "4px",
   },
   logoAccent: { color: color.accentText },
-  nav: { display: { default: "none", [WIDE]: "flex" }, alignItems: "center", gap: space.lg },
+  nav: {
+    display: { default: "none", [WIDE]: "flex" },
+    alignItems: "center",
+    gap: { default: space.md, [DESKTOP]: space.lg },
+  },
   navLink: {
     fontSize: text.md,
     fontWeight: 500,
@@ -155,9 +160,13 @@ export function SiteHeader({ user, isLoading, onSignIn, onSignOut }: SiteHeaderP
               {codeMods ? "Textures" : "Explore"}
             </NavLink>
             {codeMods && (
-              <NavLink to="/games/$slug/mods" params={{ slug: PRIMARY_GAME_SLUG }}>
-                Mods
-              </NavLink>
+              <>
+                <NavLink to="/games/$slug/mods" params={{ slug: PRIMARY_GAME_SLUG }}>
+                  Mods
+                </NavLink>
+                <NavLink to="/advent-2026">Advent</NavLink>
+                <NavLink to="/competition">Competition</NavLink>
+              </>
             )}
             <NavLink to="/docs/mods">Docs</NavLink>
             <NavLink to="/guides">Install</NavLink>
@@ -219,13 +228,21 @@ export function SiteHeader({ user, isLoading, onSignIn, onSignOut }: SiteHeaderP
                   {codeMods ? "Textures" : "Explore"}
                 </SheetLink>
                 {codeMods && (
-                  <SheetLink
-                    to="/games/$slug/mods"
-                    params={{ slug: PRIMARY_GAME_SLUG }}
-                    onClick={close}
-                  >
-                    Mods
-                  </SheetLink>
+                  <>
+                    <SheetLink
+                      to="/games/$slug/mods"
+                      params={{ slug: PRIMARY_GAME_SLUG }}
+                      onClick={close}
+                    >
+                      Mods
+                    </SheetLink>
+                    <SheetLink to="/advent-2026" onClick={close}>
+                      Advent of Mods
+                    </SheetLink>
+                    <SheetLink to="/competition" onClick={close}>
+                      Mod competition
+                    </SheetLink>
+                  </>
                 )}
                 <SheetLink to="/docs/mods" onClick={close}>
                   Mod docs

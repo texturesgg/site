@@ -61,7 +61,12 @@ export function SiteFooter() {
             : "textures.gg, a community archive of Super Smash Bros. Melee textures"}
         </p>
         <nav aria-label="Footer" {...stylex.props(styles.nav)}>
-          {codeMods && <FooterLink to="/advent-2026">Advent</FooterLink>}
+          {codeMods && (
+            <>
+              <FooterLink to="/advent-2026">Advent</FooterLink>
+              <FooterLink to="/competition">Competition</FooterLink>
+            </>
+          )}
           <FooterLink to="/docs/mods">Docs</FooterLink>
           <FooterLink to="/faq">FAQ</FooterLink>
           <FooterLink to="/about">About</FooterLink>

@@ -15,13 +15,15 @@ const ANNOUNCEMENTS = {
   current: {
     id: "code-mods-preview",
     message: "Native Melee and Luau code mods are coming soon to textures.gg.",
-    link: { to: "/docs/mods", label: "Preview the mod docs" },
+    links: [{ to: "/docs/mods", label: "Preview the mod docs" }],
   },
   codeMods: {
-    id: "app-1.0.0",
-    message:
-      "textures.gg 1.0 is here: native Melee, code mods, and online play on Windows, macOS, and Linux.",
-    link: { to: "/download", label: "Get the app" },
+    id: "dec-2026-events",
+    message: "tgg-melee 1.0 is live with 25 days of Luau mods and a $500 mod competition.",
+    links: [
+      { to: "/advent-2026", label: "Advent of Mods" },
+      { to: "/competition", label: "Mod competition" },
+    ],
   },
 } as const;
 
@@ -59,8 +61,7 @@ export function Announcement() {
   if (
     dismissed.includes(announcement.id) ||
     wasDismissed(announcement.id) ||
-    pathname === announcement.link.to ||
-    pathname.startsWith(`${announcement.link.to}/`)
+    announcement.links.some((link) => pathname === link.to || pathname.startsWith(`${link.to}/`))
   ) {
     return null;
   }
@@ -79,7 +80,12 @@ export function Announcement() {
       <div {...stylex.props(layout.container, styles.inner)}>
         <p {...stylex.props(styles.message)}>
           {announcement.message}{" "}
-          <TextLink to={announcement.link.to}>{announcement.link.label}</TextLink>
+          {announcement.links.map((link, index) => (
+            <span key={link.to}>
+              {index > 0 && " · "}
+              <TextLink to={link.to}>{link.label}</TextLink>
+            </span>
+          ))}
         </p>
         <IconButton label="Dismiss" icon={<CloseIcon />} onClick={dismiss} />
       </div>
