@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import {
   byVersionDescending,
   type CodeModKind,
@@ -7,7 +7,7 @@ import {
   PRIMARY_GAME_SLUG,
 } from "@vgskins/shared";
 import { type InferResponseType, parseResponse } from "hono/client";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { appLinks } from "@/lib/app-links";
 import { api } from "@/lib/api";
@@ -190,6 +190,24 @@ const styles = stylex.create({
     fontSize: text.xs,
     color: color.muted,
   },
+  pendingTitle: {
+    margin: 0,
+    fontSize: text.md,
+    fontWeight: 700,
+    color: color.text,
+  },
+  pendingBody: {
+    margin: 0,
+    fontSize: text.sm,
+    lineHeight: 1.5,
+    color: color.muted,
+  },
+  pendingNote: {
+    margin: 0,
+    fontSize: text.xs,
+    lineHeight: 1.45,
+    color: color.muted,
+  },
   body: {
     display: "grid",
     gridTemplateColumns: { default: "minmax(0, 1fr)", [WIDE]: "minmax(0, 1fr) 340px" },
@@ -307,15 +325,86 @@ function formatDate(date: string | Date): string {
   });
 }
 
+const FRESH_MOD_POLL_MS = 3 * 60 * 1000;
+const BUILD_POLL_INTERVAL_MS = 4000;
+
+function hasInFlightWork(maker: MakerMod | null): boolean {
+  if (!maker) return false;
+  if (maker.releases.length === 0) {
+    return Date.now() - new Date(maker.createdAt).getTime() < FRESH_MOD_POLL_MS;
+  }
+  return maker.releases.some(
+    (release) =>
+      release.status === "processing" ||
+      release.builds.some((build) => build.status === "queued" || build.status === "building")
+  );
+}
+
+type PendingSummary = {
+  badge: string;
+  title: string;
+  body: string;
+};
+
+function pendingSummary(maker: MakerMod): PendingSummary | null {
+  const latest = maker.releases[0];
+  if (!latest) {
+    return {
+      badge: "Pending",
+      title: "Starting checks…",
+      body: "Your push was received. Automated checks and builds start in a few seconds, and this page updates automatically.",
+    };
+  }
+  switch (latest.status) {
+    case "processing":
+      return {
+        badge: "Checking",
+        title: `Building and checking v${latest.version}…`,
+        body: "Automated checks and builds are running. Once they pass, your release moves to review. This page updates automatically.",
+      };
+    case "pending":
+      return {
+        badge: "In review",
+        title: `v${latest.version} is waiting for review`,
+        body: "Checks passed. Once a moderator approves this release, the page goes public and players can install it.",
+      };
+    case "failed":
+      return {
+        badge: "Failed",
+        title: `v${latest.version} didn't pass checks`,
+        body: "Check the error and build log below, fix it locally, and run tgg mod publish again.",
+      };
+    case "rejected":
+      return {
+        badge: "Rejected",
+        title: `v${latest.version} wasn't approved`,
+        body: "Read the review note below, address it, and publish a new version.",
+      };
+    default:
+      return null;
+  }
+}
+
 function ModPage() {
   const { game, listing, maker, sets, supportLinks } = Route.useLoaderData();
+  const router = useRouter();
   const { user } = useAuth();
   const canReview = user?.role === "moderator" || user?.role === "admin";
-  const showReleases = maker && (maker.mine || canReview);
+  const showReleases = Boolean(maker && (maker.mine || canReview));
   const name = listing?.name ?? maker?.name ?? "";
   const description = listing?.description ?? maker?.description;
   const withdrawn = newestWithdrawn(maker, listing);
-  const version = listing?.version ?? withdrawn?.version;
+  const version = listing?.version ?? withdrawn?.version ?? maker?.releases[0]?.version;
+  const pending = !listing && !withdrawn && maker ? pendingSummary(maker) : null;
+  const polling = showReleases && hasInFlightWork(maker);
+
+  useEffect(() => {
+    if (!polling) return;
+    const timer = window.setInterval(() => {
+      void router.invalidate();
+    }, BUILD_POLL_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [polling, router]);
 
   return (
     <div {...stylex.props(layout.container, layout.page, styles.page)}>
@@ -346,7 +435,7 @@ function ModPage() {
                   </span>
                 )}
               </p>
-              {listing && (listing.netplay || listing.kind) && (
+              {listing && (listing.netplay || listing.kind) ? (
                 <div {...stylex.props(styles.badges)}>
                   {listing.netplay && (
                     <Badge tone={listing.netplay === "offline" ? "neutral" : "accent"}>
@@ -355,13 +444,19 @@ function ModPage() {
                   )}
                   {listing.kind && <Badge tone="neutral">{KIND_SHORT[listing.kind]}</Badge>}
                 </div>
+              ) : (
+                pending && (
+                  <div {...stylex.props(styles.badges)}>
+                    <Badge tone="accent">{pending.badge}</Badge>
+                  </div>
+                )
               )}
             </div>
           </div>
           {description && <p {...stylex.props(styles.description)}>{description}</p>}
         </div>
 
-        {listing && (
+        {listing ? (
           <div {...stylex.props(styles.installBox)}>
             <InstallActions
               href={appLinks.mod(listing.id)}
@@ -376,6 +471,16 @@ function ModPage() {
               </span>
             </div>
           </div>
+        ) : (
+          pending && (
+            <div {...stylex.props(styles.installBox)}>
+              <p {...stylex.props(styles.pendingTitle)}>{pending.title}</p>
+              <p {...stylex.props(styles.pendingBody)}>{pending.body}</p>
+              <p {...stylex.props(styles.pendingNote)}>
+                Only you and moderators can see this page until a release is approved.
+              </p>
+            </div>
+          )
         )}
       </header>
 
@@ -399,13 +504,14 @@ function ModPage() {
               <Markdown>{listing.readme}</Markdown>
             </section>
           ) : (
-            !listing?.screenshots.length &&
+            listing &&
+            !listing.screenshots.length &&
             description && (
               <p {...stylex.props(styles.readmeFallback)}>
                 {description} Browse the{" "}
                 <Link
                   to="/games/$slug/mods/$modId/source"
-                  params={{ slug: game.slug, modId: listing?.id ?? maker?.slug ?? "" }}
+                  params={{ slug: game.slug, modId: listing.id }}
                   {...stylex.props(styles.link)}
                 >
                   source files
@@ -414,7 +520,7 @@ function ModPage() {
               </p>
             )
           )}
-          {showReleases ? (
+          {showReleases && maker ? (
             <MakerReleases mod={maker} canReview={canReview} canRebuild={user?.role === "admin"} />
           ) : (
             listing && <Changelog releases={listing.releases} />
@@ -423,7 +529,11 @@ function ModPage() {
 
         <aside {...stylex.props(styles.rail)}>
           {listing && <CompetitionModBox mod={listing.id} />}
-          {listing && <Facts listing={listing} game={game.slug} sets={sets} />}
+          {listing ? (
+            <Facts listing={listing} game={game.slug} sets={sets} />
+          ) : (
+            maker && <PendingFacts maker={maker} game={game.slug} status={pending?.badge ?? null} />
+          )}
           {supportLinks.length > 0 && (
             <div {...stylex.props(styles.railCard)}>
               <p {...stylex.props(styles.support)}>
@@ -451,11 +561,8 @@ function ModPage() {
               publisher={listing.publisher}
             />
           )}
-          {(listing || maker) && (
-            <a
-              href={reportHref(listing?.id ?? maker?.slug ?? "", name, version)}
-              {...stylex.props(styles.report)}
-            >
+          {listing && (
+            <a href={reportHref(listing.id, name, version)} {...stylex.props(styles.report)}>
               Report this mod
             </a>
           )}
@@ -534,6 +641,42 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
       <dt {...stylex.props(styles.term)}>{term}</dt>
       <dd {...stylex.props(styles.value)}>{children}</dd>
     </>
+  );
+}
+
+function PendingFacts({
+  maker,
+  game,
+  status,
+}: {
+  maker: MakerMod;
+  game: string;
+  status: string | null;
+}) {
+  const latest = maker.releases[0];
+  return (
+    <section {...stylex.props(styles.railCard)} aria-label="Mod details">
+      <h2 {...stylex.props(styles.railTitle)}>Details</h2>
+      <dl {...stylex.props(styles.facts)}>
+        {status && <Fact term="Status">{status}</Fact>}
+        <Fact term="Visibility">Private until approved</Fact>
+        {latest && (
+          <Fact term="Source">
+            <Link
+              to="/games/$slug/mods/$modId/source"
+              params={{ slug: game, modId: maker.slug }}
+              search={{ release: latest.id }}
+              {...stylex.props(styles.link)}
+            >
+              Browse files
+            </Link>
+          </Fact>
+        )}
+        <Fact term="Id">
+          <span {...stylex.props(styles.mono)}>{maker.slug}</span>
+        </Fact>
+      </dl>
+    </section>
   );
 }
 
