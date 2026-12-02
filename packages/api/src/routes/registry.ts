@@ -1,6 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import {
   codeModBuilds,
+  codeModInstalls,
   codeModLayouts,
   codeModReleaseDependencies,
   codeModReleaseImages,
@@ -18,6 +19,7 @@ import {
   CODE_MOD_WITHDRAW_MODES,
   type CodeModWithdrawMode,
   codeModSlugSchema,
+  generateId,
   OFFICIAL_PUBLISHER,
   type RegistrySet,
 } from "@vgskins/shared";
@@ -26,6 +28,7 @@ import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { layoutSummary, StableManifest, stableLoadsOn } from "../lib/code-mod-layouts";
+import { getClientIp } from "../lib/rate-limit";
 import {
   PaginationQuery,
   paginationResponse,
@@ -614,7 +617,12 @@ const app = new Hono<HonoEnv>()
       const sha256 = c.req.valid("param").file.slice(0, 64);
       const firstInstall = c.req.valid("query").for === "install";
       const [build] = await db
-        .select({ packageKey: codeModBuilds.packageKey, codeModId: codeMods.id })
+        .select({
+          packageKey: codeModBuilds.packageKey,
+          codeModId: codeMods.id,
+          releaseId: codeModReleases.id,
+          layoutId: codeModBuilds.layoutId,
+        })
         .from(codeModBuilds)
         .innerJoin(codeModReleases, eq(codeModReleases.id, codeModBuilds.releaseId))
         .innerJoin(codeMods, eq(codeMods.id, codeModReleases.codeModId))
@@ -630,18 +638,33 @@ const app = new Hono<HonoEnv>()
       if (!build?.packageKey) return c.json({ error: "Package not found" }, 404);
       const object = await c.env.CODE_MODS.get(build.packageKey);
       if (!object) return c.json({ error: "Package not found" }, 404);
-      // The mod's install count: first installs only, counted after the
-      // response so it never slows one.
+      // The mod's install count: first installs only, deduplicated once per
+      // client per minute (outside dev) and recorded after the response so it
+      // never slows one.
       if (firstInstall) {
+        const clientIp = getClientIp(c);
         c.executionCtx.waitUntil(
-          db
-            .update(codeMods)
-            .set({ downloadCount: sql`${codeMods.downloadCount} + 1` })
-            .where(eq(codeMods.id, build.codeModId))
-            .then(
-              () => undefined,
-              (error: unknown) => logger.warn({ error, sha256 }, "Counting an install failed")
-            )
+          (async () => {
+            if (c.env.ENVIRONMENT !== "development") {
+              const key = `install:${clientIp}:${build.codeModId}`;
+              if (!(await c.env.RATE_LIMIT_DOWNLOAD_COUNT.limit({ key })).success) return;
+            }
+            await db.batch([
+              db
+                .update(codeMods)
+                .set({ downloadCount: sql`${codeMods.downloadCount} + 1` })
+                .where(eq(codeMods.id, build.codeModId)),
+              db.insert(codeModInstalls).values({
+                id: generateId(),
+                codeModId: build.codeModId,
+                releaseId: build.releaseId,
+                layoutId: build.layoutId,
+                installedAt: new Date(),
+              }),
+            ]);
+          })().catch((error: unknown) =>
+            logger.warn({ error, sha256 }, "Counting an install failed")
+          )
         );
       }
       return new Response(object.body, {
@@ -650,8 +673,11 @@ const app = new Hono<HonoEnv>()
           "Content-Length": String(object.size),
           "Content-Disposition": `attachment; filename="${sha256}.zip"`,
           ETag: `"${sha256}"`,
-          // Content-addressed: the bytes behind a hash never change.
-          "Cache-Control": "public, max-age=31536000, immutable",
+          // First-install URLs must reach the Worker so the install is counted;
+          // every other download is pure content-addressed bytes.
+          "Cache-Control": firstInstall
+            ? "private, no-store"
+            : "public, max-age=31536000, immutable",
         },
       });
     }

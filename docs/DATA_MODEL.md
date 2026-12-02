@@ -41,6 +41,9 @@ erDiagram
     codeModReleases ||--o{ codeModReleaseDependencies : "depends on"
     users ||--o{ codeModCheckRuns : "spends"
     codeModReleases ||--o{ codeModCheckRuns : "checked by"
+    codeMods ||--o{ codeModInstalls : "tracked"
+    codeModReleases ||--o{ codeModInstalls : "installed"
+    codeModLayouts |o--o{ codeModInstalls : "installed for"
 
     users {
         text id PK
@@ -343,6 +346,14 @@ erDiagram
         text error
         int createdAt
         int finishedAt "nullable"
+    }
+
+    codeModInstalls {
+        text id PK
+        text codeModId FK
+        text releaseId FK
+        text layoutId FK "nullable; null for universal packages"
+        int installedAt
     }
 ```
 

@@ -8,7 +8,6 @@ import {
   comments,
   createDb,
   deletePackObjects,
-  downloads,
   games,
   packs,
   reports,
@@ -17,10 +16,10 @@ import {
   transitionPack,
   transitionRelease,
   users,
-  votes,
 } from "@vgskins/db";
 import { logger } from "@vgskins/logger";
 import {
+  analyticsQuerySchema,
   type CodeModSetMod,
   codeModSetNameSchema,
   putCodeModSetSchema,
@@ -28,14 +27,15 @@ import {
   USER_ROLES,
   withdrawCodeModSchema,
 } from "@vgskins/shared";
-import { and, asc, count, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { loadAdminAnalytics } from "../lib/admin-analytics";
 import { isModerator, requireAdmin, requireAuth, requireModerator } from "../lib/auth";
 import { packApprovedEmbed, sendDiscordWebhook, thumbnailUrl } from "../lib/discord";
 import { moderationResultHtml, sendNotification } from "../lib/email";
 import { displayBlocker } from "../lib/code-mod-class";
-import { requireCodeMods } from "../lib/feature-flags";
+import { codeModsEnabled, requireCodeMods } from "../lib/feature-flags";
 import { deleteComment, dismissReportsOnDeletedTargets } from "../lib/moderation";
 import { releaseNetplay } from "../lib/queries";
 import {
@@ -77,25 +77,34 @@ async function removePackObjects(bucket: R2Bucket, packId: string): Promise<numb
   }
 }
 
-const analyticsQuerySchema = z.object({
-  days: z.enum(["7", "30", "90"]).default("30"),
-});
-
 const app = new Hono<HonoEnv>()
   // Admin dashboard counts
   .get("/stats", requireAuth, requireModerator, async (c) => {
     const db = createDb(c.env.DB);
+    const includeCodeMods = await codeModsEnabled(c.env.FLAGS, c.get("user"));
 
-    const [[{ pendingPacks }], [{ pendingReports }], [{ totalUsers }]] = await Promise.all([
+    const [
+      [{ pendingPacks }],
+      [{ pendingReports }],
+      [{ totalUsers }],
+      [{ pendingCodeModReleases }],
+    ] = await Promise.all([
       db
         .select({ pendingPacks: count() })
         .from(packs)
         .where(and(eq(packs.status, "pending"), isNull(packs.deletedAt))),
       db.select({ pendingReports: count() }).from(reports).where(eq(reports.status, "pending")),
       db.select({ totalUsers: count() }).from(users),
+      includeCodeMods
+        ? db
+            .select({ pendingCodeModReleases: count() })
+            .from(codeModReleases)
+            .innerJoin(codeMods, eq(codeMods.id, codeModReleases.codeModId))
+            .where(and(eq(codeModReleases.status, "pending"), isNull(codeMods.deletedAt)))
+        : Promise.resolve([{ pendingCodeModReleases: 0 }]),
     ]);
 
-    return c.json({ pendingPacks, pendingReports, totalUsers }, 200);
+    return c.json({ pendingPacks, pendingCodeModReleases, pendingReports, totalUsers }, 200);
   })
   // Admin analytics dashboard
   .get(
@@ -106,134 +115,9 @@ const app = new Hono<HonoEnv>()
     async (c) => {
       const db = createDb(c.env.DB);
       const days = Number(c.req.valid("query").days);
-      const startAt = new Date();
-      startAt.setUTCHours(0, 0, 0, 0);
-      startAt.setUTCDate(startAt.getUTCDate() - days + 1);
-
-      const downloadDay = sql<string>`date(${downloads.downloadedAt} / 1000, 'unixepoch')`;
-      const signupDay = sql<string>`date(${users.createdAt} / 1000, 'unixepoch')`;
-      const packDay = sql<string>`date(${packs.createdAt} / 1000, 'unixepoch')`;
-      const periodDownloadCount = count(downloads.id);
-
-      const [
-        [{ trackedDownloads }],
-        [{ allTimeDownloads }],
-        [{ totalUsers, newUsers }],
-        [{ newPacks }],
-        [{ totalComments }],
-        [{ totalVotes }],
-        packStatuses,
-        topPacks,
-        downloadActivity,
-        signupActivity,
-        packActivity,
-      ] = await Promise.all([
-        db
-          .select({ trackedDownloads: count() })
-          .from(downloads)
-          .where(gte(downloads.downloadedAt, startAt)),
-        db
-          .select({
-            allTimeDownloads: sql<number>`coalesce(sum(${packs.downloadCount}), 0)`.mapWith(Number),
-          })
-          .from(packs)
-          .where(isNull(packs.deletedAt)),
-        db
-          .select({
-            totalUsers: count(),
-            newUsers:
-              sql<number>`coalesce(sum(case when ${users.createdAt} >= ${startAt.getTime()} then 1 else 0 end), 0)`.mapWith(
-                Number
-              ),
-          })
-          .from(users),
-        db
-          .select({ newPacks: count() })
-          .from(packs)
-          .where(and(isNull(packs.deletedAt), gte(packs.createdAt, startAt))),
-        db.select({ totalComments: count() }).from(comments),
-        db.select({ totalVotes: count() }).from(votes),
-        db
-          .select({ status: packs.status, count: count() })
-          .from(packs)
-          .where(isNull(packs.deletedAt))
-          .groupBy(packs.status)
-          .orderBy(desc(count())),
-        db
-          .select({
-            id: packs.id,
-            title: packs.title,
-            slug: packs.slug,
-            gameSlug: games.slug,
-            periodDownloads: periodDownloadCount,
-            allTimeDownloads: packs.downloadCount,
-          })
-          .from(packs)
-          .innerJoin(games, eq(packs.gameId, games.id))
-          .leftJoin(
-            downloads,
-            and(eq(downloads.packId, packs.id), gte(downloads.downloadedAt, startAt))
-          )
-          .where(and(eq(packs.status, "approved"), isNull(packs.deletedAt)))
-          .groupBy(packs.id)
-          .orderBy(desc(periodDownloadCount), desc(packs.downloadCount))
-          .limit(25),
-        db
-          .select({ day: downloadDay, count: count() })
-          .from(downloads)
-          .where(gte(downloads.downloadedAt, startAt))
-          .groupBy(downloadDay)
-          .orderBy(asc(downloadDay)),
-        db
-          .select({ day: signupDay, count: count() })
-          .from(users)
-          .where(gte(users.createdAt, startAt))
-          .groupBy(signupDay)
-          .orderBy(asc(signupDay)),
-        db
-          .select({ day: packDay, count: count() })
-          .from(packs)
-          .where(and(isNull(packs.deletedAt), gte(packs.createdAt, startAt)))
-          .groupBy(packDay)
-          .orderBy(asc(packDay)),
-      ]);
-
-      const downloadsByDay = new Map(downloadActivity.map((row) => [row.day, row.count]));
-      const signupsByDay = new Map(signupActivity.map((row) => [row.day, row.count]));
-      const packsByDay = new Map(packActivity.map((row) => [row.day, row.count]));
-      const activity = Array.from({ length: days }, (_, offset) => {
-        const date = new Date(startAt);
-        date.setUTCDate(startAt.getUTCDate() + offset);
-        const day = date.toISOString().slice(0, 10);
-
-        return {
-          day,
-          downloads: downloadsByDay.get(day) ?? 0,
-          signups: signupsByDay.get(day) ?? 0,
-          packs: packsByDay.get(day) ?? 0,
-        };
-      });
-
-      return c.json(
-        {
-          generatedAt: new Date().toISOString(),
-          days,
-          overview: {
-            trackedDownloads,
-            allTimeDownloads,
-            totalUsers,
-            newUsers,
-            totalPacks: packStatuses.reduce((total, row) => total + row.count, 0),
-            newPacks,
-            totalComments,
-            totalVotes,
-          },
-          packStatuses,
-          activity,
-          topPacks,
-        },
-        200
-      );
+      const includeCodeMods = await codeModsEnabled(c.env.FLAGS, c.get("user"));
+      const data = await loadAdminAnalytics(db, { days, includeCodeMods });
+      return c.json(data, 200);
     }
   )
   // List pending packs for moderation
