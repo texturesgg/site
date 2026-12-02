@@ -423,6 +423,9 @@ importers:
       '@tanstack/react-router':
         specifier: 1.170.38
         version: 1.170.38(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@vgskins/dat-parser':
+        specifier: workspace:*
+        version: link:../dat-parser-wasm
       '@vgskins/hsd-render':
         specifier: workspace:*
         version: link:../hsd-render-web

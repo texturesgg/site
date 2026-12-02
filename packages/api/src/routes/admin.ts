@@ -9,6 +9,7 @@ import {
   createDb,
   deletePackObjects,
   games,
+  mods,
   packs,
   reports,
   sessions,
@@ -128,7 +129,7 @@ const app = new Hono<HonoEnv>()
 
     logger.info({ userId: user.id }, "Fetching pending packs for moderation");
 
-    const items = await db
+    const rows = await db
       .select({
         id: packs.id,
         title: packs.title,
@@ -149,6 +150,33 @@ const app = new Hono<HonoEnv>()
       .leftJoin(users, eq(packs.userId, users.id))
       .where(and(eq(packs.status, "pending"), isNull(packs.deletedAt)))
       .orderBy(desc(packs.createdAt));
+
+    const packIds = rows.map((row) => row.id);
+    const modRows =
+      packIds.length > 0
+        ? await db
+            .select({
+              id: mods.id,
+              packId: mods.packId,
+              fileName: mods.fileName,
+              safetyStatus: mods.safetyStatus,
+              safetyReason: mods.safetyReason,
+              safetyPath: mods.safetyPath,
+            })
+            .from(mods)
+            .where(inArray(mods.packId, packIds))
+        : [];
+    const modsByPack = new Map<string, typeof modRows>();
+    for (const mod of modRows) {
+      const list = modsByPack.get(mod.packId) ?? [];
+      list.push(mod);
+      modsByPack.set(mod.packId, list);
+    }
+
+    const items = rows.map((row) => ({
+      ...row,
+      mods: (modsByPack.get(row.id) ?? []).map(({ packId: _packId, ...mod }) => mod),
+    }));
 
     return c.json({ items }, 200);
   })

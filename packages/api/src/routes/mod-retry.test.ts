@@ -46,6 +46,9 @@ it("replacing a failed mod file stores it and queues it for validation again", a
     createdAt: now,
     processingStatus: "failed",
     processingError: "Invalid DAT file",
+    safetyStatus: "gameplay",
+    safetyReason: "Joint transform differs from vanilla",
+    safetyPath: "JObj[12]",
   });
   const send = vi.spyOn(env.PROCESSING_QUEUE, "send");
 
@@ -60,7 +63,13 @@ it("replacing a failed mod file stores it and queues it for validation again", a
 
   expect(response.status).toBe(200);
   const mod = await db.query.mods.findFirst({ where: eq(mods.id, "mod") });
-  expect(mod).toMatchObject({ processingStatus: "queued", processingError: null });
+  expect(mod).toMatchObject({
+    processingStatus: "queued",
+    processingError: null,
+    safetyStatus: null,
+    safetyReason: null,
+    safetyPath: null,
+  });
   expect((await env.BUCKET.head(mod!.fileKey))?.size).toBe(32);
   expect(await db.query.packs.findFirst({ where: eq(packs.id, "pack") })).toMatchObject({
     status: "processing",

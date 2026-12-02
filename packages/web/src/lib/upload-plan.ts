@@ -13,6 +13,7 @@ import { imageFileValidation, modFileValidation } from "./upload-validators";
 export type UploadSlot = { id: string; name: string; fileCode: string | null };
 export type UploadTarget = {
   id: string;
+  slug?: string;
   name: string;
   category: string;
   fileCode: string | null;
@@ -123,15 +124,21 @@ export function suggestTitle(mods: readonly ModDraft[], target: UploadTarget | u
 
 export type ModIssue = { kind: "error" | "warning"; message: string };
 
-/** Per-file problems: a missing or repeated slot blocks; a name for another character warns. */
+/** Per-file problems: an invalid DAT or missing/repeated slot blocks; another character's name warns. */
 export function modIssues(
   mods: readonly ModDraft[],
   target: UploadTarget | undefined,
-  targets: readonly UploadTarget[]
+  targets: readonly UploadTarget[],
+  scanErrors?: ReadonlyMap<string, string>
 ): Map<string, ModIssue> {
   const issues = new Map<string, ModIssue>();
   const firstBySlot = new Map<string, ModDraft>();
   for (const mod of mods) {
+    const scanError = scanErrors?.get(mod.key);
+    if (scanError) {
+      issues.set(mod.key, { kind: "error", message: `Invalid DAT file: ${scanError}` });
+      continue;
+    }
     if (!target) continue;
     if (!mod.slotId) {
       const named = inferSlotId(mod.file, target);

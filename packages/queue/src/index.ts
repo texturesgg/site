@@ -1,6 +1,7 @@
 import { tracing } from "cloudflare:workers";
 import { createDb, mods, packImages, packs, transitionPack, users } from "@vgskins/db";
 import { logger } from "@vgskins/logger";
+import { expectedMeleeDatFileName } from "@vgskins/shared";
 import {
   QUEUE_CORRELATION_ATTRIBUTE,
   QueueMessage,
@@ -9,7 +10,7 @@ import {
 } from "@vgskins/shared/queue";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { sweepCompetitionAudit } from "./competition-sweep";
-import { validateDat } from "./dat-validator";
+import { validateAndClassifyDat } from "./dat-validator";
 import { handleDeadLetterBatch } from "./dead-letter";
 import { sendModeratorNotifications } from "./email";
 import { sweepAbandonedCorruptedPacks, sweepStaleProcessingPacks } from "./stale-sweep";
@@ -142,7 +143,17 @@ async function processDatFile(message: ProcessDatFileMessage, env: Env) {
   }
   const mod = await db.query.mods.findFirst({
     where: and(eq(mods.id, modId), eq(mods.packId, packId)),
-    columns: { id: true, fileKey: true },
+    columns: { id: true, fileKey: true, fileName: true },
+    with: {
+      slot: { columns: { fileCode: true } },
+      pack: {
+        columns: { id: true },
+        with: {
+          game: { columns: { slug: true } },
+          target: { columns: { slug: true, fileCode: true } },
+        },
+      },
+    },
   });
   if (!mod) {
     logger.warn({ modId, packId }, "Skipping processing for a removed mod");
@@ -154,6 +165,9 @@ async function processDatFile(message: ProcessDatFileMessage, env: Env) {
     .set({
       processingStatus: "processing",
       processingError: null,
+      safetyStatus: null,
+      safetyReason: null,
+      safetyPath: null,
     })
     .where(eq(mods.id, modId));
 
@@ -163,9 +177,19 @@ async function processDatFile(message: ProcessDatFileMessage, env: Env) {
     return;
   }
 
-  let parseError: string | null;
+  const expectedFileName =
+    mod.pack.game.slug === "melee"
+      ? expectedMeleeDatFileName({
+          fileName: mod.fileName,
+          targetSlug: mod.pack.target?.slug,
+          targetFileCode: mod.pack.target?.fileCode,
+          slotFileCode: mod.slot?.fileCode,
+        })
+      : null;
+
+  let result;
   try {
-    parseError = await validateDat(file.body, file.size);
+    result = await validateAndClassifyDat(file.body, file.size, expectedFileName);
   } catch (error) {
     if (!(error instanceof WebAssembly.RuntimeError)) throw error;
     // A parser bug, not the uploader's file: keep the trap for us, and give
@@ -174,11 +198,12 @@ async function processDatFile(message: ProcessDatFileMessage, env: Env) {
     await failModPermanently(db, modId, packId, "The parser could not process this file");
     return;
   }
-  if (parseError) {
-    await failModPermanently(db, modId, packId, `Invalid DAT file: ${parseError}`);
+  if (!result.valid) {
+    await failModPermanently(db, modId, packId, `Invalid DAT file: ${result.error}`);
     return;
   }
 
+  const safety = mod.pack.game.slug === "melee" ? result.safety : null;
   const processedAt = new Date();
   await db
     .update(mods)
@@ -186,10 +211,21 @@ async function processDatFile(message: ProcessDatFileMessage, env: Env) {
       processingStatus: "succeeded",
       processingError: null,
       processedAt,
+      safetyStatus: safety?.status ?? null,
+      safetyReason: safety?.reason ?? null,
+      safetyPath: safety?.path ?? null,
     })
     .where(eq(mods.id, modId));
   await refreshPackProcessingStatus(db, packId, env);
-  logger.info({ modId, packId }, "DAT validation completed");
+  logger.info(
+    {
+      modId,
+      packId,
+      safetyStatus: safety?.status ?? null,
+      safetyReason: safety?.reason ?? null,
+    },
+    "DAT validation completed"
+  );
 }
 
 /**

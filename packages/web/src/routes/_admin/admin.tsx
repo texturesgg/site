@@ -5,12 +5,13 @@ import { displayName, PRIMARY_GAME_SLUG } from "@vgskins/shared";
 import { type InferResponseType, parseResponse } from "hono/client";
 import { useState } from "react";
 import { api, apiError, getThumbnailUrl } from "@/lib/api";
+import { type PackSafetySummary, summarizePackSafety } from "@/lib/dat-safety";
 import { featureFlag } from "@/lib/feature-flags";
 import { NETPLAY_LABELS } from "@/lib/format";
 import { DisplayOnly } from "@/ui/patterns/DisplayOnly";
 import { EmptyState } from "@/ui/patterns/EmptyState";
 import { RejectReleaseDialog } from "@/ui/patterns/RejectReleaseDialog";
-import { Button } from "@/ui/primitives";
+import { Badge, Button } from "@/ui/primitives";
 import { color, font, radius, space, text } from "@/ui/tokens.stylex";
 
 export const Route = createFileRoute("/_admin/admin")({
@@ -72,6 +73,29 @@ const styles = stylex.create({
     overflow: "hidden",
   },
   actions: { display: "flex", flexWrap: "wrap", gap: space.xs, marginTop: space.xxs },
+  safetyGameplay: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.xxs,
+    paddingBlock: space.xs,
+    paddingInline: space.sm,
+    borderRadius: radius.md,
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: color.accentText,
+    backgroundColor: color.bg,
+  },
+  safetyHeader: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.xs },
+  safetyFindings: { display: "flex", flexDirection: "column", gap: "2px", margin: 0, padding: 0 },
+  safetyFinding: {
+    listStyle: "none",
+    fontSize: text.xs,
+    color: color.muted,
+    overflowWrap: "anywhere",
+  },
+  safetyFile: { fontFamily: font.mono, color: color.text },
+  safetyCosmetic: { margin: 0, fontSize: text.xs, color: color.success },
+  safetyUnclassified: { margin: 0, fontSize: text.xs, color: color.muted },
   error: { margin: 0, fontSize: text.sm, color: color.danger },
   sections: { display: "flex", flexDirection: "column", gap: space.xl },
   heading: { margin: 0, marginBottom: space.sm, fontSize: text.lg, fontWeight: 700 },
@@ -142,6 +166,7 @@ function PackQueue({ pending }: { pending: PendingPack[] }) {
         {pending.map((pack) => {
           const thumb = getThumbnailUrl(pack.thumbnailKey);
           const busy = decide.isPending && decide.variables?.id === pack.id;
+          const safety = summarizePackSafety(pack.mods);
           return (
             <li key={pack.id} {...stylex.props(styles.row)}>
               <span {...stylex.props(styles.thumb)}>
@@ -170,6 +195,7 @@ function PackQueue({ pending }: { pending: PendingPack[] }) {
                 {pack.description && (
                   <p {...stylex.props(styles.description)}>{pack.description}</p>
                 )}
+                <PackSafetyReview summary={safety} />
                 <div {...stylex.props(styles.actions)}>
                   <Button
                     variant="primary"
@@ -192,6 +218,37 @@ function PackQueue({ pending }: { pending: PendingPack[] }) {
       </ul>
     </section>
   );
+}
+
+function PackSafetyReview({ summary }: { summary: PackSafetySummary }) {
+  if (summary.kind === "gameplay") {
+    return (
+      <div {...stylex.props(styles.safetyGameplay)}>
+        <div {...stylex.props(styles.safetyHeader)}>
+          <Badge tone="accent">Modifies gameplay</Badge>
+        </div>
+        <ul {...stylex.props(styles.safetyFindings)}>
+          {summary.gameplayMods.map((finding) => (
+            <li key={finding.id} {...stylex.props(styles.safetyFinding)}>
+              <span {...stylex.props(styles.safetyFile)}>{finding.fileName}</span>
+              {finding.detail ? `: ${finding.detail}` : ""}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  if (summary.kind === "cosmetic") {
+    return <p {...stylex.props(styles.safetyCosmetic)}>Cosmetic-safe (MEP-1)</p>;
+  }
+  if (summary.kind === "unclassified") {
+    return (
+      <p {...stylex.props(styles.safetyUnclassified)}>
+        Unclassified · No vanilla Melee baseline matched
+      </p>
+    );
+  }
+  return null;
 }
 
 function CodeModReleaseQueue({ releases }: { releases: PendingRelease[] }) {

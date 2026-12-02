@@ -1,3 +1,4 @@
+import { DatSafetyClassification } from "@vgskins/shared";
 // @ts-expect-error — wrangler handles .wasm imports as WebAssembly.Module
 import datParserWasm from "@vgskins/dat-parser/dat_parser_bg.wasm";
 
@@ -5,20 +6,32 @@ import datParserWasm from "@vgskins/dat-parser/dat_parser_bg.wasm";
 interface DatParser {
   memory: WebAssembly.Memory;
   input_buffer(len: number): number;
+  target_name_buffer(len: number): number;
   validate_input(): number;
+  classify_input(): number;
   message_ptr(): number;
   message_len(): number;
   __wbindgen_externrefs: WebAssembly.Table;
   __wbindgen_start(): void;
 }
 
+export type DatValidationResult =
+  | { valid: false; error: string }
+  | { valid: true; safety: DatSafetyClassification };
+
 function isDatParser(exports: WebAssembly.Exports): exports is WebAssembly.Exports & DatParser {
   return (
     exports.memory instanceof WebAssembly.Memory &&
     exports.__wbindgen_externrefs instanceof WebAssembly.Table &&
-    ["input_buffer", "validate_input", "message_ptr", "message_len", "__wbindgen_start"].every(
-      (name) => typeof exports[name] === "function"
-    )
+    [
+      "input_buffer",
+      "target_name_buffer",
+      "validate_input",
+      "classify_input",
+      "message_ptr",
+      "message_len",
+      "__wbindgen_start",
+    ].every((name) => typeof exports[name] === "function")
   );
 }
 
@@ -59,16 +72,16 @@ function message(parser: DatParser): string {
 }
 
 /**
- * Validate a DAT streamed from storage. The bytes go straight into the
- * parser's memory, with no whole-file copy on the JavaScript heap. Resolves to
- * the parse error, or null for a valid DAT. A parser trap (a Rust panic or an
- * out-of-memory abort) rejects with a WebAssembly.RuntimeError carrying the
- * panic message when there is one.
+ * Validate and MEP-1 classify a DAT streamed from storage. The bytes go
+ * straight into the parser's memory, with no whole-file copy on the JavaScript
+ * heap. A parser trap (a Rust panic or an out-of-memory abort) rejects with a
+ * WebAssembly.RuntimeError carrying the panic message when there is one.
  */
-export async function validateDat(
+export async function validateAndClassifyDat(
   body: ReadableStream<Uint8Array>,
-  size: number
-): Promise<string | null> {
+  size: number,
+  expectedFileName?: string | null
+): Promise<DatValidationResult> {
   const parser = instantiate();
   const start = parser.input_buffer(size);
   let written = 0;
@@ -80,11 +93,32 @@ export async function validateDat(
   }
   if (written !== size) throw new Error("The DAT is shorter than its stored size");
 
+  if (expectedFileName) {
+    const encoded = new TextEncoder().encode(expectedFileName);
+    const namePtr = parser.target_name_buffer(encoded.byteLength);
+    new Uint8Array(parser.memory.buffer, namePtr, encoded.byteLength).set(encoded);
+  } else {
+    parser.target_name_buffer(0);
+  }
+
   try {
-    return parser.validate_input() ? null : message(parser);
+    if (!parser.classify_input()) {
+      return { valid: false, error: message(parser) };
+    }
+    const safety = DatSafetyClassification.parse(JSON.parse(message(parser)));
+    return { valid: true, safety };
   } catch (error) {
     if (!(error instanceof WebAssembly.RuntimeError)) throw error;
     const panic = message(parser);
     throw panic ? new WebAssembly.RuntimeError(`${error.message}: ${panic}`) : error;
   }
+}
+
+/** Validate a DAT without returning its MEP-1 classification. */
+export async function validateDat(
+  body: ReadableStream<Uint8Array>,
+  size: number
+): Promise<string | null> {
+  const result = await validateAndClassifyDat(body, size);
+  return result.valid ? null : result.error;
 }

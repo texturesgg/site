@@ -10,6 +10,7 @@ import {
   isModFileName,
   LIMITS,
   MOD_FILE_EXTENSIONS,
+  MOD_SAFETY_STATUSES,
   SUPPORT_LINK_KINDS,
   SUPPORT_SERVICES,
   type SupportLinkKind,
@@ -17,6 +18,14 @@ import {
 } from "./constants.js";
 
 export * from "./constants.js";
+
+export const DatSafetyClassification = z.object({
+  status: z.enum(MOD_SAFETY_STATUSES),
+  reason: z.string().nullable(),
+  path: z.string().nullable(),
+  matchedFile: z.string().nullable(),
+});
+export type DatSafetyClassification = z.infer<typeof DatSafetyClassification>;
 
 // === Input schemas (used by API validators, importable by frontend) ===
 

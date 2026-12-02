@@ -150,4 +150,16 @@ describe("problems", () => {
       "Give the pack a title",
     ]);
   });
+
+  it("blocks invalid DAT files from client-side scan even before a target is chosen", () => {
+    const mods = [{ key: "bad", file: file("PlFxNr.dat"), slotId: "fox-nr" }];
+    const issues = modIssues(mods, undefined, targets, new Map([["bad", "file truncated"]]));
+    expect(issues.get("bad")).toEqual({
+      kind: "error",
+      message: "Invalid DAT file: file truncated",
+    });
+    expect(blockingProblems({ mods, images: [], target: fox, title: "Fox", issues })).toEqual([
+      "1 file needs attention",
+    ]);
+  });
 });
