@@ -16,7 +16,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use dat_parser::hsd::draw::HsdDrawEvaluationPolicy;
-use hsd_render::{CameraView, HsdRenderer, Orbit, PreparedGeometry, neutral_preview_lighting};
+use hsd_render::{
+    CameraView, HsdRenderer, ModelId, Orbit, PreparedGeometry, neutral_preview_lighting,
+};
 use js_sys::{Array, Reflect, Uint8Array};
 use melee_dat::{
     FighterAttachOutcome, MeleeModel, MeleeModelKind, MeleeReferenceCatalog, MeleeReferenceStore,
@@ -167,6 +169,7 @@ pub struct HsdViewer {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     renderer: HsdRenderer,
+    model_id: ModelId,
     model: MeleeModel,
     lost: Arc<AtomicBool>,
 }
@@ -236,6 +239,7 @@ impl HsdViewer {
             present_mode: wgpu::PresentMode::Fifo,
             desired_maximum_frame_latency: 2,
             alpha_mode,
+            color_space: wgpu::SurfaceColorSpace::Srgb,
             view_formats: Vec::new(),
         };
         surface.configure(&device, &config);
@@ -247,7 +251,7 @@ impl HsdViewer {
         let geometry = PreparedGeometry::new(scene, work)
             .map_err(|e| error("render-failed", e))?
             .with_focus(focus);
-        let renderer = HsdRenderer::new(
+        let (renderer, model_id) = HsdRenderer::with_model(
             &device,
             &queue,
             format,
@@ -263,6 +267,7 @@ impl HsdViewer {
             queue,
             config,
             renderer,
+            model_id,
             model,
             lost,
         })
@@ -291,7 +296,7 @@ impl HsdViewer {
         }
         let (scene, work) = self.model.evaluate().map_err(failed)?;
         self.renderer
-            .update_draw_work(&self.queue, scene, work)
+            .update_draw_work(&self.queue, self.model_id, scene, work)
             .map_err(failed)
     }
 
@@ -357,7 +362,7 @@ impl HsdViewer {
             });
         self.renderer.encode(&mut encoder, &view);
         self.queue.submit([encoder.finish()]);
-        frame.present();
+        self.queue.present(frame);
         Ok(())
     }
 }
