@@ -10,9 +10,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-tgg-hsd = { git = "https://github.com/texturesgg/tgg-hsd", rev = "6275a70f5bcde163d0da296333045552b93c8dec", features = [
-  "safety",
-] }
+tgg-hsd = { version = "0.1", features = ["safety"] }
 wasm-bindgen = "0.2"
 
 [lints]
