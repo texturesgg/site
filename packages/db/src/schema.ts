@@ -15,47 +15,51 @@ import {
 // Auth tables (better-auth compatible)
 // ============================================================================
 
-export const users = sqliteTable("users", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull().unique(),
-  email: text("email").unique().notNull(),
-  emailVerified: integer("email_verified", { mode: "boolean" }).default(false).notNull(),
-  image: text("image"),
-  role: text("role", { enum: ["user", "moderator", "admin"] })
-    .default("user")
-    .notNull(),
-  // Admin plugin fields (ban support)
-  banned: integer("banned", { mode: "boolean" }).default(false),
-  banReason: text("ban_reason"),
-  banExpires: integer("ban_expires", { mode: "timestamp_ms" }),
-  // Two-factor sign-in (better-auth's twoFactor plugin): moderators and admins
-  // need it, and a session verified with it, to act (lib/auth.ts)
-  twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(false),
-  // Creator profile fields
-  bio: text("bio"),
-  pronouns: text("pronouns"),
-  showDiscord: integer("show_discord", { mode: "boolean" }).default(false),
-  showTwitter: integer("show_twitter", { mode: "boolean" }).default(false),
-  showGithub: integer("show_github", { mode: "boolean" }).default(false),
-  twitterHandle: text("twitter_handle"),
-  githubUsername: text("github_username"),
-  websiteUrl: text("website_url"),
-  // Where the profile links for support, as set in profile settings
-  // (`SupportLink` in @vgskins/shared). Null for none.
-  supportLinks: text("support_links", { mode: "json" }).$type<SupportLink[]>(),
-  // Onboarding
-  onboardingCompleted: integer("onboarding_completed", { mode: "boolean" })
-    .default(false)
-    .notNull(),
-  // A code mod author whose pushes skip the cap on builds before review
-  // (codeModCheckRuns). Admins skip it without the flag.
-  trusted: integer("trusted", { mode: "boolean" }).default(false).notNull(),
-  // Import tracking
-  // null = native, "ssbmtextures" = imported, "preview-sync" = copied into preview
-  source: text("source"),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-});
+export const users = sqliteTable(
+  "users",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull().unique(),
+    email: text("email").unique().notNull(),
+    emailVerified: integer("email_verified", { mode: "boolean" }).default(false).notNull(),
+    image: text("image"),
+    role: text("role", { enum: ["user", "moderator", "admin"] })
+      .default("user")
+      .notNull(),
+    // Admin plugin fields (ban support)
+    banned: integer("banned", { mode: "boolean" }).default(false),
+    banReason: text("ban_reason"),
+    banExpires: integer("ban_expires", { mode: "timestamp_ms" }),
+    // Two-factor sign-in (better-auth's twoFactor plugin): moderators and admins
+    // need it, and a session verified with it, to act (lib/auth.ts)
+    twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(false),
+    // Creator profile fields
+    bio: text("bio"),
+    pronouns: text("pronouns"),
+    showDiscord: integer("show_discord", { mode: "boolean" }).default(false),
+    showTwitter: integer("show_twitter", { mode: "boolean" }).default(false),
+    showGithub: integer("show_github", { mode: "boolean" }).default(false),
+    twitterHandle: text("twitter_handle"),
+    githubUsername: text("github_username"),
+    websiteUrl: text("website_url"),
+    // Where the profile links for support, as set in profile settings
+    // (`SupportLink` in @vgskins/shared). Null for none.
+    supportLinks: text("support_links", { mode: "json" }).$type<SupportLink[]>(),
+    // Onboarding
+    onboardingCompleted: integer("onboarding_completed", { mode: "boolean" })
+      .default(false)
+      .notNull(),
+    // A code mod author whose pushes skip the cap on builds before review
+    // (codeModCheckRuns). Admins skip it without the flag.
+    trusted: integer("trusted", { mode: "boolean" }).default(false).notNull(),
+    // Import tracking
+    // null = native, "ssbmtextures" = imported, "preview-sync" = copied into preview
+    source: text("source"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("user_created_at_idx").on(table.createdAt)]
+);
 
 export const accounts = sqliteTable(
   "accounts",
@@ -274,6 +278,7 @@ export const packs = sqliteTable(
     index("pack_target_idx").on(table.targetId),
     // Every public list filters on status and deleted_at and sorts by publish time.
     index("pack_status_published_idx").on(table.status, table.deletedAt, table.publishedAt),
+    index("pack_created_at_idx").on(table.createdAt),
   ]
 );
 
@@ -403,6 +408,7 @@ export const votes = sqliteTable(
   (table) => [
     uniqueIndex("vote_user_pack_idx").on(table.userId, table.packId),
     index("vote_pack_idx").on(table.packId),
+    index("vote_created_at_idx").on(table.createdAt),
   ]
 );
 
@@ -433,6 +439,7 @@ export const downloads = sqliteTable(
   (table) => [
     index("download_pack_idx").on(table.packId),
     index("downloaded_at_idx").on(table.downloadedAt),
+    index("download_at_pack_idx").on(table.downloadedAt, table.packId),
   ]
 );
 
@@ -460,6 +467,7 @@ export const comments = sqliteTable(
     index("comments_pack_idx").on(table.packId),
     index("comments_user_idx").on(table.userId),
     index("comments_parent_idx").on(table.parentId),
+    index("comments_created_at_idx").on(table.createdAt),
   ]
 );
 
@@ -604,6 +612,7 @@ export const codeModReleases = sqliteTable(
   (table) => [
     uniqueIndex("code_mod_release_version_idx").on(table.codeModId, table.version),
     index("code_mod_release_status_idx").on(table.status, table.publishedAt),
+    index("code_mod_release_created_at_idx").on(table.createdAt),
   ]
 );
 
@@ -689,6 +698,30 @@ export const codeModBuilds = sqliteTable(
   (table) => [
     uniqueIndex("code_mod_build_release_layout_idx").on(table.releaseId, table.layoutId),
     index("code_mod_build_layout_idx").on(table.layoutId, table.status),
+    index("code_mod_build_created_at_idx").on(table.createdAt),
+  ]
+);
+
+// One counted first-install of a code mod package (GET /api/registry/packages/:file?for=install).
+// Mirrors `downloads` for texture packs so period install charts, top-mod rankings,
+// and platform/layout share can be queried alongside the running `code_mods.download_count`.
+export const codeModInstalls = sqliteTable(
+  "code_mod_installs",
+  {
+    id: text("id").primaryKey(),
+    codeModId: text("code_mod_id")
+      .notNull()
+      .references(() => codeMods.id, { onDelete: "cascade" }),
+    releaseId: text("release_id")
+      .notNull()
+      .references(() => codeModReleases.id, { onDelete: "cascade" }),
+    // Null for layout-independent packages (Luau scripts / content-only).
+    layoutId: text("layout_id").references(() => codeModLayouts.id, { onDelete: "set null" }),
+    installedAt: integer("installed_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    index("code_mod_install_mod_idx").on(table.codeModId),
+    index("code_mod_install_installed_at_idx").on(table.installedAt, table.codeModId),
   ]
 );
 
@@ -996,6 +1029,19 @@ export const codeModsRelations = relations(codeMods, ({ one, many }) => ({
   user: one(users, { fields: [codeMods.userId], references: [users.id] }),
   game: one(games, { fields: [codeMods.gameId], references: [games.id] }),
   releases: many(codeModReleases),
+  installs: many(codeModInstalls),
+}));
+
+export const codeModInstallsRelations = relations(codeModInstalls, ({ one }) => ({
+  codeMod: one(codeMods, { fields: [codeModInstalls.codeModId], references: [codeMods.id] }),
+  release: one(codeModReleases, {
+    fields: [codeModInstalls.releaseId],
+    references: [codeModReleases.id],
+  }),
+  layout: one(codeModLayouts, {
+    fields: [codeModInstalls.layoutId],
+    references: [codeModLayouts.id],
+  }),
 }));
 
 export const codeModReleasesRelations = relations(codeModReleases, ({ one, many }) => ({

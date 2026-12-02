@@ -239,6 +239,13 @@
       "when": 1795760647017,
       "tag": "0033_competition_follow_unique_x",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796169430622,
+      "tag": "0034_analytics_code_mod_installs_and_indexes",
+      "breakpoints": true
     }
   ]
 }

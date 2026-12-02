@@ -82,6 +82,7 @@ function AdminLayout() {
   const needsTwoFactor = isTwoFactorRequired(error);
   const isAdmin = role === "admin";
   const codeMods = useFeatureFlag("codeMods");
+  const pendingReview = stats ? stats.pendingPacks + stats.pendingCodeModReleases : undefined;
 
   return (
     <div {...stylex.props(layout.container, layout.page, styles.page)}>
@@ -92,8 +93,8 @@ function AdminLayout() {
           stats && (
             <p {...stylex.props(styles.stats)}>
               <span>
-                <span {...stylex.props(stats.pendingPacks > 0 ? styles.urgent : styles.number)}>
-                  {stats.pendingPacks}
+                <span {...stylex.props((pendingReview ?? 0) > 0 ? styles.urgent : styles.number)}>
+                  {pendingReview}
                 </span>{" "}
                 waiting for review
               </span>
@@ -119,7 +120,7 @@ function AdminLayout() {
       ) : (
         <>
           <NavTabs label="Moderation sections">
-            <NavTab to="/admin" count={stats?.pendingPacks} urgent={(stats?.pendingPacks ?? 0) > 0}>
+            <NavTab to="/admin" count={pendingReview} urgent={(pendingReview ?? 0) > 0}>
               Review queue
             </NavTab>
             <NavTab
