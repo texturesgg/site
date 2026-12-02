@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { CODE_MOD_KINDS, CODE_MOD_WITHDRAW_MODES } from "@vgskins/shared";
+import { CODE_MOD_KINDS, CODE_MOD_WITHDRAW_MODES, MOD_SAFETY_STATUSES } from "@vgskins/shared";
 import type { SlippiCodeDecl, SupportLink } from "@vgskins/shared";
 import {
   type AnySQLiteColumn,
@@ -305,6 +305,10 @@ export const mods = sqliteTable(
       .notNull(),
     processingError: text("processing_error"),
     processedAt: integer("processed_at", { mode: "timestamp_ms" }),
+    // Clean-room MEP-1 cosmetic-safety classification set by packages/queue.
+    safetyStatus: text("safety_status", { enum: MOD_SAFETY_STATUSES }),
+    safetyReason: text("safety_reason"),
+    safetyPath: text("safety_path"),
   },
   (table) => [index("mod_pack_idx").on(table.packId), index("mod_slot_idx").on(table.slotId)]
 );

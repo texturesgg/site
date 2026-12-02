@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   canonicalDatFileName,
   CommentInput,
+  expectedMeleeDatFileName,
+  formatSafetyDetail,
   isModFileName,
   parseCostumeFileName,
   LIMITS,
@@ -57,6 +59,37 @@ describe("costume filenames", () => {
     "Drag your ISO here.dat",
   ])("rejects %s", (fileName) => {
     expect(parseCostumeFileName(fileName)).toBeNull();
+  });
+
+  test("resolves expected vanilla Melee filenames for MEP-1 verification", () => {
+    expect(expectedMeleeDatFileName({ fileName: "PlFxOr_SpecOp.dat" })).toBe("PlFxOr.dat");
+    expect(
+      expectedMeleeDatFileName({
+        fileName: "crimson_fox.dat",
+        targetFileCode: "Fx",
+        slotFileCode: "Or",
+      })
+    ).toBe("PlFxOr.dat");
+    expect(
+      expectedMeleeDatFileName({
+        fileName: "my_bf.dat",
+        targetSlug: "battlefield",
+      })
+    ).toBe("GrNBa.dat");
+    expect(expectedMeleeDatFileName({ fileName: "IfAll.usd" })).toBe("IfAll.usd");
+    expect(expectedMeleeDatFileName({ fileName: "renamed.dat" })).toBeNull();
+  });
+
+  test("formats safety reasons and paths cleanly", () => {
+    expect(formatSafetyDetail("joint transforms", "joint 14")).toBe(
+      "Joint transform differs from vanilla (joint 14)"
+    );
+    expect(formatSafetyDetail("gameplay data", "coll_data")).toBe(
+      "Non-cosmetic archive data differs from vanilla (coll_data)"
+    );
+    expect(formatSafetyDetail("roots", null)).toBe("Root symbols differ from vanilla");
+    expect(formatSafetyDetail("custom reason", null)).toBe("custom reason");
+    expect(formatSafetyDetail(null, null)).toBeNull();
   });
 });
 

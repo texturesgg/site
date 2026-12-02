@@ -687,6 +687,9 @@ const app = new Hono<HonoEnv>()
             processingStatus: "queued",
             processingError: null,
             processedAt: null,
+            safetyStatus: null,
+            safetyReason: null,
+            safetyPath: null,
           })
           .where(and(eq(mods.id, modId), eq(mods.packId, packId)));
         await sendProcessingQueueMessage(c.env.PROCESSING_QUEUE, {

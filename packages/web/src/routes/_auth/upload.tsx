@@ -1,12 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { LIMITS, MOD_FILE_ACCEPT } from "@vgskins/shared";
+import {
+  expectedMeleeDatFileName,
+  formatSafetyDetail,
+  LIMITS,
+  MOD_FILE_ACCEPT,
+  PRIMARY_GAME_SLUG,
+} from "@vgskins/shared";
 import { parseResponse } from "hono/client";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { TurnstileField, VERIFICATION_REQUIRED } from "@/components/ui/turnstile";
 import { api, uploadFormData } from "@/lib/api";
+import { type DatScanResult, scanDatFile } from "@/lib/dat-safety";
 import {
   blockingProblems,
   detectTarget,
@@ -118,6 +125,41 @@ const styles = stylex.create({
   issue: { gridColumn: "1 / -1", margin: 0, fontSize: text.sm },
   issueError: { color: color.danger },
   issueWarning: { color: color.muted },
+  safetyRow: {
+    gridColumn: "1 / -1",
+    display: "flex",
+    flexDirection: "column",
+    gap: space.xxs,
+    margin: 0,
+    fontSize: text.sm,
+  },
+  safetyGameplayBox: {
+    paddingBlock: space.xs,
+    paddingInline: space.sm,
+    borderRadius: radius.md,
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: color.accentText,
+    backgroundColor: color.surface,
+  },
+  safetyLine: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.xs },
+  safetyCosmetic: { color: color.success },
+  safetyMuted: { color: color.muted },
+  safetyDetail: { color: color.text, overflowWrap: "anywhere" },
+  safetyHint: { margin: 0, fontSize: text.xs, color: color.muted, lineHeight: 1.4 },
+  asideSafetyNotice: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.xxs,
+    padding: space.sm,
+    borderRadius: radius.md,
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: color.accentText,
+    backgroundColor: color.bg,
+  },
+  asideSafetyTitle: { margin: 0, fontSize: text.sm, fontWeight: 700, color: color.text },
+  asideSafetyBody: { margin: 0, fontSize: text.xs, lineHeight: 1.4, color: color.muted },
   shots: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
@@ -230,10 +272,73 @@ function UploadPage() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [attempted, setAttempted] = useState(false);
+  const [scans, setScans] = useState<
+    Record<string, { targetKey: string; state: "scanning" | DatScanResult }>
+  >({});
+  const startedScansRef = useRef<Map<string, string>>(new Map());
   const abortRef = useRef<AbortController | null>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
 
   const target = targets.find((candidate) => candidate.id === targetId);
+  const isMelee = !game || game.slug === PRIMARY_GAME_SLUG;
+
+  // Scan each dropped .dat file in the browser so corrupt files are caught
+  // immediately and gameplay-modifying files are explained before upload.
+  useEffect(() => {
+    const activeKeys = new Set(mods.map((mod) => mod.key));
+    for (const key of startedScansRef.current.keys()) {
+      if (!activeKeys.has(key)) startedScansRef.current.delete(key);
+    }
+    setScans((prev) => {
+      let changed = false;
+      const next: typeof prev = {};
+      for (const [key, entry] of Object.entries(prev)) {
+        if (activeKeys.has(key)) next[key] = entry;
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+
+    for (const mod of mods) {
+      const slotFileCode = target?.slots.find((slot) => slot.id === mod.slotId)?.fileCode ?? null;
+      const expectedFileName = isMelee
+        ? expectedMeleeDatFileName({
+            fileName: mod.file.name,
+            targetSlug: target?.slug,
+            targetFileCode: target?.fileCode,
+            slotFileCode,
+          })
+        : null;
+      const targetKey = `${isMelee ? "melee" : "other"}::${expectedFileName ?? ""}`;
+      if (startedScansRef.current.get(mod.key) === targetKey) continue;
+      startedScansRef.current.set(mod.key, targetKey);
+      setScans((prev) => ({ ...prev, [mod.key]: { targetKey, state: "scanning" } }));
+      void scanDatFile(mod.file, expectedFileName)
+        .then((result) => {
+          if (startedScansRef.current.get(mod.key) !== targetKey) return;
+          setScans((prev) => ({ ...prev, [mod.key]: { targetKey, state: result } }));
+        })
+        .catch(() => {
+          if (startedScansRef.current.get(mod.key) !== targetKey) return;
+          setScans((prev) => {
+            const next = { ...prev };
+            delete next[mod.key];
+            return next;
+          });
+        });
+    }
+  }, [mods, target, isMelee]);
+
+  const scanErrors = new Map<string, string>();
+  let gameplayScanCount = 0;
+  for (const mod of mods) {
+    const entry = scans[mod.key]?.state;
+    if (entry && entry !== "scanning") {
+      if (!entry.valid) scanErrors.set(mod.key, entry.error);
+      else if (entry.safety.status === "gameplay") gameplayScanCount++;
+    }
+  }
+
   const objectUrl = useObjectUrls([...mods.map((mod) => mod.file), ...images]);
   const previewImages = images.map((image, index) => ({
     id: `${image.name}-${image.lastModified}-${index}`,
@@ -250,7 +355,7 @@ function UploadPage() {
         nativeEvaluationPolicy: policy,
       }))
     : [];
-  const issues = modIssues(mods, target, targets);
+  const issues = modIssues(mods, target, targets, scanErrors);
   const problems = blockingProblems({ mods, images, target, title, issues });
 
   // Restore the text fields once, then keep them saved.
@@ -479,6 +584,8 @@ function UploadPage() {
                     target={costumes ? target : undefined}
                     usedBy={mods}
                     issue={issues.get(mod.key)}
+                    scanState={scans[mod.key]?.state}
+                    isMelee={isMelee}
                     disabled={busy}
                     onSlot={(slotId) =>
                       setMods((current) =>
@@ -596,11 +703,24 @@ function UploadPage() {
               <Check
                 done={mods.length > 0 && ![...issues.values()].some((i) => i.kind === "error")}
               >
-                Every file has its own costume
+                Every file is valid and assigned
               </Check>
               <Check done={Boolean(title.trim())}>Title</Check>
             </ul>
           </div>
+          {gameplayScanCount > 0 && (
+            <div aria-live="polite" {...stylex.props(styles.asideSafetyNotice)}>
+              <p {...stylex.props(styles.asideSafetyTitle)}>
+                {gameplayScanCount === 1
+                  ? "1 file modifies gameplay"
+                  : `${gameplayScanCount} files modify gameplay`}
+              </p>
+              <p {...stylex.props(styles.asideSafetyBody)}>
+                You can still upload this pack. A gameplay notice will be shown on the pack page and
+                to reviewers.
+              </p>
+            </div>
+          )}
           {attempted && problems.length > 0 && (
             <p {...stylex.props(styles.alert)}>{problems[0]}.</p>
           )}
@@ -643,6 +763,8 @@ function FileRow({
   target,
   usedBy,
   issue,
+  scanState,
+  isMelee,
   disabled,
   onSlot,
   onRemove,
@@ -652,6 +774,8 @@ function FileRow({
   target: UploadTarget | undefined;
   usedBy: readonly ModDraft[];
   issue: { kind: "error" | "warning"; message: string } | undefined;
+  scanState: "scanning" | DatScanResult | undefined;
+  isMelee: boolean;
   disabled: boolean;
   onSlot: (slotId: string) => void;
   onRemove: () => void;
@@ -666,6 +790,8 @@ function FileRow({
       meta: holder ? "In use" : (slot.fileCode ?? undefined),
     };
   });
+  const safety = scanState && scanState !== "scanning" && scanState.valid ? scanState.safety : null;
+  const safetyDetail = safety ? formatSafetyDetail(safety.reason, safety.path) : null;
   return (
     <li {...stylex.props(styles.file)} aria-describedby={issue ? issueId : undefined}>
       <span {...stylex.props(styles.fileInfo)}>
@@ -707,6 +833,29 @@ function FileRow({
           )}
         >
           {issue.message}
+        </p>
+      )}
+      {scanState === "scanning" && (
+        <p {...stylex.props(styles.safetyRow, styles.safetyMuted)}>Checking file…</p>
+      )}
+      {safety?.status === "gameplay" && (
+        <div aria-live="polite" {...stylex.props(styles.safetyRow, styles.safetyGameplayBox)}>
+          <span {...stylex.props(styles.safetyLine)}>
+            <Badge tone="accent">Modifies gameplay</Badge>
+            {safetyDetail && <span {...stylex.props(styles.safetyDetail)}>{safetyDetail}</span>}
+          </span>
+          <p {...stylex.props(styles.safetyHint)}>
+            Upload is allowed. This classification will appear on the pack page and in the review
+            queue.
+          </p>
+        </div>
+      )}
+      {safety?.status === "cosmetic" && (
+        <p {...stylex.props(styles.safetyRow, styles.safetyCosmetic)}>Cosmetic-safe (MEP-1)</p>
+      )}
+      {safety?.status === "unclassified" && isMelee && (
+        <p {...stylex.props(styles.safetyRow, styles.safetyMuted)}>
+          Valid DAT · No vanilla Melee baseline matched
         </p>
       )}
     </li>

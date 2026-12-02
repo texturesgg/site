@@ -6,10 +6,13 @@ import worker from "./index";
 // A parser trap cannot be provoked from a well-formed input, so the validator
 // answers here: the first file traps, the second validates.
 vi.mock("./dat-validator", () => ({
-  validateDat: vi
+  validateAndClassifyDat: vi
     .fn()
     .mockRejectedValueOnce(new WebAssembly.RuntimeError("unreachable"))
-    .mockResolvedValueOnce(null),
+    .mockResolvedValueOnce({
+      valid: true,
+      safety: { status: "cosmetic", reason: null, path: null, matchedFile: "plfxnr" },
+    }),
 }));
 
 const db = createDb(env.DB);

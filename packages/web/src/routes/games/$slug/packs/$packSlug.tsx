@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { displayName, MOD_FILE_ACCEPT, modFileError } from "@vgskins/shared";
+import { displayName, formatSafetyDetail, MOD_FILE_ACCEPT, modFileError } from "@vgskins/shared";
 import { type InferResponseType, parseResponse } from "hono/client";
 import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
@@ -15,6 +15,7 @@ import {
   uploadFormData,
 } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/config";
+import { type GameplayModFinding, summarizePackSafety } from "@/lib/dat-safety";
 import { orderModelPreviewMods } from "@/lib/model-preview";
 import type { HsdEvaluationPolicy } from "@/lib/hsd-preview";
 import { DownloadIcon, FlagIcon, HeartIcon, MoreIcon, TrashIcon } from "@/ui/icons";
@@ -96,6 +97,7 @@ const styles = stylex.create({
     color: color.muted,
   },
   statValue: { fontFamily: font.mono, color: color.text },
+  statCosmetic: { color: color.success },
   section: {
     display: "flex",
     flexDirection: "column",
@@ -114,6 +116,7 @@ const styles = stylex.create({
     gap: space.sm,
     paddingBlock: space.xxs,
   },
+  fileMeta: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 },
   fileGroup: { display: "flex", flexDirection: "column" },
   fileSlot: { margin: 0, fontSize: text.sm, fontWeight: 600, color: color.muted },
   fileName: {
@@ -123,6 +126,7 @@ const styles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
+  fileSafetyGameplay: { fontSize: text.xs, color: color.accentText, overflowWrap: "anywhere" },
   tags: { display: "flex", flexWrap: "wrap", gap: space.xs },
   notice: {
     display: "flex",
@@ -136,6 +140,7 @@ const styles = stylex.create({
     backgroundColor: color.surface,
   },
   noticeDanger: { borderColor: color.danger },
+  noticeGameplay: { borderColor: color.accentText },
   noticeTitle: { margin: 0, fontSize: text.lg, fontWeight: 700 },
   noticeBody: { margin: 0, fontSize: text.md, lineHeight: 1.5, color: color.muted },
   problems: { display: "flex", flexDirection: "column", gap: space.xs, margin: 0, padding: 0 },
@@ -149,6 +154,7 @@ const styles = stylex.create({
     fontSize: text.sm,
   },
   problemText: { flexBasis: "16rem", flexGrow: 1, overflowWrap: "anywhere" },
+  problemFile: { fontFamily: font.mono, color: color.text },
   hiddenInput: { display: "none" },
   skeletonBlock: { borderRadius: radius.lg, backgroundColor: color.surface },
   skeletonMedia: { aspectRatio: "16 / 9" },
@@ -312,6 +318,7 @@ function PackPage() {
 
   const fileCount = `${pack.mods.length} ${pack.mods.length === 1 ? "file" : "files"}`;
   const published = new Date(pack.publishedAt ?? pack.createdAt);
+  const safety = useMemo(() => summarizePackSafety(pack.mods), [pack.mods]);
 
   return (
     <div {...stylex.props(layout.container, layout.page, styles.page)}>
@@ -368,6 +375,7 @@ function PackPage() {
           }
         >
           {(isOwner || isModerator) && pack.status !== "approved" && <StatusNotice pack={pack} />}
+          {safety.kind === "gameplay" && <SafetyNotice findings={safety.gameplayMods} />}
 
           <div {...stylex.props(styles.actions)}>
             <Button
@@ -451,6 +459,9 @@ function PackPage() {
               <span {...stylex.props(styles.statValue)}>{pack.mods.length}</span>{" "}
               {pack.mods.length === 1 ? "file" : "files"}
             </span>
+            {safety.kind === "cosmetic" && (
+              <span {...stylex.props(styles.statCosmetic)}>Cosmetic-safe</span>
+            )}
           </p>
         </ModHeader>
 
@@ -463,19 +474,29 @@ function PackPage() {
               <div key={costume} {...stylex.props(styles.fileGroup)}>
                 <h3 {...stylex.props(styles.fileSlot)}>{costume}</h3>
                 <ul {...stylex.props(styles.files)}>
-                  {mods.map((mod) => (
-                    <li key={mod.id} {...stylex.props(styles.file)}>
-                      <span {...stylex.props(styles.fileName)} title={mod.fileName}>
-                        {mod.fileName}
-                      </span>
-                      <IconButton
-                        label={`Download ${mod.fileName}`}
-                        icon={<DownloadIcon />}
-                        disabled={!canDownload}
-                        onClick={() => downloadFile(mod.id, mod.fileName)}
-                      />
-                    </li>
-                  ))}
+                  {mods.map((mod) => {
+                    const detail = formatSafetyDetail(mod.safetyReason, mod.safetyPath);
+                    return (
+                      <li key={mod.id} {...stylex.props(styles.file)}>
+                        <span {...stylex.props(styles.fileMeta)}>
+                          <span {...stylex.props(styles.fileName)} title={mod.fileName}>
+                            {mod.fileName}
+                          </span>
+                          {mod.safetyStatus === "gameplay" && (
+                            <span {...stylex.props(styles.fileSafetyGameplay)}>
+                              Modifies gameplay{detail ? ` · ${detail}` : ""}
+                            </span>
+                          )}
+                        </span>
+                        <IconButton
+                          label={`Download ${mod.fileName}`}
+                          icon={<DownloadIcon />}
+                          disabled={!canDownload}
+                          onClick={() => downloadFile(mod.id, mod.fileName)}
+                        />
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ))}
@@ -540,6 +561,29 @@ function variantName(mod: { label: string | null; fileName: string }): string | 
   if (mod.label?.trim()) return mod.label.trim();
   const rest = /^Pl[A-Za-z]{4}(.*)\.[a-z]+$/i.exec(mod.fileName)?.[1]?.replace(/^[\s_.-]+/, "");
   return rest || null;
+}
+
+function SafetyNotice({ findings }: { findings: readonly GameplayModFinding[] }) {
+  return (
+    <div role="note" {...stylex.props(styles.notice, styles.noticeGameplay)}>
+      <p {...stylex.props(styles.noticeTitle)}>Modifies gameplay</p>
+      <p {...stylex.props(styles.noticeBody)}>
+        {findings.length === 1
+          ? "A file in this pack changes gameplay data beyond textures and visuals."
+          : `${findings.length} files in this pack change gameplay data beyond textures and visuals.`}
+      </p>
+      <ul {...stylex.props(styles.problems)}>
+        {findings.map((finding) => (
+          <li key={finding.id} {...stylex.props(styles.problem)}>
+            <span {...stylex.props(styles.problemText)}>
+              <span {...stylex.props(styles.problemFile)}>{finding.fileName}</span>
+              {finding.detail ? `: ${finding.detail}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 // ─── Owner and moderator status ─────────────────────────────────

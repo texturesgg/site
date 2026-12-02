@@ -24,6 +24,10 @@ export const PACK_STATUSES = [
 ] as const;
 export type PackStatus = (typeof PACK_STATUSES)[number];
 
+/** MEP-1 cosmetic-safety classification stored on each DAT mod file. */
+export const MOD_SAFETY_STATUSES = ["cosmetic", "gameplay", "unclassified"] as const;
+export type ModSafetyStatus = (typeof MOD_SAFETY_STATUSES)[number];
+
 export const PACK_SORT_OPTIONS = ["hot", "newest", "top", "downloads"] as const;
 export type PackSortBy = (typeof PACK_SORT_OPTIONS)[number];
 
@@ -131,6 +135,87 @@ export function canonicalDatFileName(fileName: string): string {
     .slice(0, FILE_NAME_STEM_MAX)
     .replace(/^[.\s]+|[.\s]+$/g, "");
   return `${stem || "mod"}.dat`;
+}
+
+/** Exact Melee NTSC 1.02 stage DAT filenames keyed by catalog target slug. */
+export const MELEE_STAGE_DAT_FILES: Readonly<Record<string, string>> = {
+  battlefield: "GrNBa.dat",
+  "final-destination": "GrNLa.dat",
+  "yoshis-story": "GrSt.dat",
+  "fountain-of-dreams": "GrIz.dat",
+  "pokemon-stadium": "GrPs.dat",
+  dreamland: "GrOp.dat",
+  "hyrule-temple": "GrSh.dat",
+  "green-greens": "GrGr.dat",
+  corneria: "GrCn.dat",
+  brinstar: "GrZe.dat",
+  "brinstar-depths": "GrKr.dat",
+  onett: "GrOt.dat",
+  fourside: "GrFs.dat",
+  "rainbow-cruise": "GrRc.dat",
+  "kongo-jungle": "GrKg.dat",
+  "kongo-jungle-n64": "GrOk.dat",
+  "jungle-japes": "GrGd.dat",
+  "great-bay": "GrGb.dat",
+  "poke-floats": "GrPu.dat",
+  "mushroom-kingdom": "GrI1.dat",
+  "mushroom-kingdom-ii": "GrI2.dat",
+  "mute-city": "GrMc.dat",
+  "big-blue": "GrBb.dat",
+  "princess-peachs-castle": "GrCs.dat",
+  "yoshis-island-n64": "GrOy.dat",
+  "flat-zone": "GrFz.dat",
+  "icicle-mountain": "GrIm.dat",
+  venom: "GrVe.dat",
+};
+
+/**
+ * Best vanilla Melee disc filename to compare an uploaded DAT against for MEP-1
+ * cosmetic-safety verification. Returns null when the file should fall back to
+ * root-symbol matching.
+ */
+export function expectedMeleeDatFileName(input: {
+  fileName: string;
+  targetSlug?: string | null;
+  targetFileCode?: string | null;
+  slotFileCode?: string | null;
+}): string | null {
+  const costume = parseCostumeFileName(input.fileName);
+  if (costume) return `Pl${costume.characterCode}${costume.costumeCode}.dat`;
+  if (input.targetFileCode && input.slotFileCode) {
+    return `Pl${input.targetFileCode}${input.slotFileCode}.dat`;
+  }
+  if (input.targetSlug && input.targetSlug in MELEE_STAGE_DAT_FILES) {
+    return MELEE_STAGE_DAT_FILES[input.targetSlug]!;
+  }
+  const base = input.fileName.split(/[\\/]/).pop() ?? input.fileName;
+  if (/^(?:pl|gr|if|mn|ef|ty)[a-z0-9_]+\.(?:dat|usd)$/i.test(base)) {
+    return base;
+  }
+  return null;
+}
+
+const SAFETY_REASON_LABELS: Readonly<Record<string, string>> = {
+  roots: "Root symbols differ from vanilla",
+  "joint flags": "Joint flags differ from vanilla",
+  "joint transforms": "Joint transform differs from vanilla",
+  "joint classes": "Joint class differs from vanilla",
+  skeleton: "Skeleton structure differs from vanilla",
+  "reference objects": "Reference objects differ from vanilla",
+  "external symbols": "External symbols differ from vanilla",
+  "gameplay data": "Non-cosmetic archive data differs from vanilla",
+  layout: "Archive layout differs from vanilla",
+};
+
+/** Human-readable detail combining a MEP-1 safety reason and optional node/root path. */
+export function formatSafetyDetail(
+  reason: string | null | undefined,
+  path: string | null | undefined
+): string | null {
+  if (!reason && !path) return null;
+  const label = reason ? (SAFETY_REASON_LABELS[reason] ?? reason) : null;
+  if (label && path) return `${label} (${path})`;
+  return label ?? path ?? null;
 }
 
 /** The storage extension for each image type an upload may declare. */

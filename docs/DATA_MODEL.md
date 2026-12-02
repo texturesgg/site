@@ -186,6 +186,9 @@ erDiagram
         text processingStatus "queued | processing | succeeded | failed"
         text processingError
         int processedAt
+        text safetyStatus "cosmetic | gameplay | unclassified, nullable (MEP-1)"
+        text safetyReason "short MEP-1 mismatch reason, nullable"
+        text safetyPath "offending root or joint path, nullable"
         int createdAt
     }
 

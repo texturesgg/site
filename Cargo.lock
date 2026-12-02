@@ -192,7 +192,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a788b3ee337b2c59aeff1b224508e08af325a00acc1293890057307270afcf3"
 dependencies = [
- "gx-texture",
+ "gx-texture 0.2.0",
  "hal-dat-raw",
  "thiserror",
 ]
@@ -201,7 +201,7 @@ dependencies = [
 name = "dat-parser-wasm"
 version = "0.1.0"
 dependencies = [
- "dat-parser",
+ "tgg-hsd",
  "wasm-bindgen",
 ]
 
@@ -374,6 +374,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20d93e238c6dc4fa84959c9804e64c934c42efa508f20f471b0b9f826856cd53"
 dependencies = [
  "rayon",
+ "thiserror",
+]
+
+[[package]]
+name = "gx-texture"
+version = "0.3.0"
+source = "git+https://github.com/texturesgg/gx-texture?rev=8db9aff26e9585c0a083aad99198125855f68adc#8db9aff26e9585c0a083aad99198125855f68adc"
+dependencies = [
  "thiserror",
 ]
 
@@ -995,6 +1003,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
 dependencies = [
  "winapi-util",
+]
+
+[[package]]
+name = "tgg-hsd"
+version = "0.1.0"
+source = "git+https://github.com/texturesgg/tgg-hsd?rev=6275a70f5bcde163d0da296333045552b93c8dec#6275a70f5bcde163d0da296333045552b93c8dec"
+dependencies = [
+ "gx-texture 0.3.0",
+ "thiserror",
 ]
 
 [[package]]

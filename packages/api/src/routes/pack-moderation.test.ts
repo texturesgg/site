@@ -1,5 +1,5 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import { createDb, games, packs, targets } from "@vgskins/db";
+import { createDb, games, mods, packs, targetSlots, targets } from "@vgskins/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, expect, it, vi } from "vitest";
@@ -26,8 +26,9 @@ beforeAll(async () => {
   await db
     .insert(targets)
     .values({ id: "fox", gameId: "game", name: "Fox", slug: "fox", category: "character" });
+  await db.insert(targetSlots).values({ id: "fox-nr", targetId: "fox", name: "Neutral" });
   await db.insert(packs).values(
-    ["deleted", "contested", "rejected"].map((id) => ({
+    ["deleted", "contested", "rejected", "flagged"].map((id) => ({
       id,
       userId: "owner",
       gameId: "game",
@@ -40,6 +41,18 @@ beforeAll(async () => {
       updatedAt: NOW,
     }))
   );
+  await db.insert(mods).values({
+    id: "flagged-mod",
+    packId: "flagged",
+    slotId: "fox-nr",
+    fileKey: "packs/flagged/mods/flagged-mod/PlFxNr.dat",
+    fileName: "PlFxNr.dat",
+    processingStatus: "succeeded",
+    safetyStatus: "gameplay",
+    safetyReason: "Joint transform differs from vanilla",
+    safetyPath: "JObj[12]",
+    createdAt: NOW,
+  });
 });
 
 // Delivery is answered here; the local Email Sending binding never settles in tests.
@@ -95,4 +108,36 @@ it("rejecting a pack deletes every object stored under it", async () => {
   expect(await moderate("rejected", "reject")).toBe(200);
   expect((await env.BUCKET.list({ prefix: "packs/rejected/" })).objects).toEqual([]);
   expect(await env.BUCKET.head("packs/contested/images/0_sm.webp")).not.toBeNull();
+});
+
+it("pending queue returns per-file safety classifications for reviewers", async () => {
+  const response = await app.request(
+    "/api/admin/packs/pending",
+    { headers: { cookie: moderator } },
+    env,
+    createExecutionContext()
+  );
+  expect(response.status).toBe(200);
+  const body = await response.json<{
+    items: Array<{
+      id: string;
+      mods: Array<{
+        id: string;
+        fileName: string;
+        safetyStatus: string | null;
+        safetyReason: string | null;
+        safetyPath: string | null;
+      }>;
+    }>;
+  }>();
+  const flagged = body.items.find((item) => item.id === "flagged");
+  expect(flagged?.mods).toEqual([
+    {
+      id: "flagged-mod",
+      fileName: "PlFxNr.dat",
+      safetyStatus: "gameplay",
+      safetyReason: "Joint transform differs from vanilla",
+      safetyPath: "JObj[12]",
+    },
+  ]);
 });
