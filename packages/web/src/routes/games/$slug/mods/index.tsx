@@ -5,7 +5,6 @@ import { parseResponse } from "hono/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { api } from "@/lib/api";
-import { requireFeatureFlag } from "@/lib/feature-flags";
 import { EmptyState } from "@/ui/patterns/EmptyState";
 import { FindMatch } from "@/ui/patterns/FindMatch";
 import { layout } from "@/ui/patterns/layout";
@@ -48,8 +47,7 @@ const SORT_OPTIONS: readonly { value: ModSort; label: string }[] = [
 
 export const Route = createFileRoute("/games/$slug/mods/")({
   validateSearch: (search: Record<string, unknown>) => ModsSearch.parse(search),
-  loader: async ({ context, params }) => {
-    await requireFeatureFlag(context.queryClient, "codeMods");
+  loader: async ({ params }) => {
     const gameRes = await api.games[":slug"].$get({ param: { slug: params.slug } });
     if (gameRes.status === 404) throw notFound();
     const game = await parseResponse(gameRes);

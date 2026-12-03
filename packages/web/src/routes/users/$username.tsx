@@ -9,7 +9,6 @@ import { supportLinkLabel } from "@/lib/support-links";
 import { api } from "@/lib/api";
 import { Description } from "@/ui/patterns/Description";
 import { EmptyState } from "@/ui/patterns/EmptyState";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { CodeModList } from "@/ui/patterns/CodeModList";
 import { layout } from "@/ui/patterns/layout";
 import { PackGrid, PackGridSkeleton, type PackTileData } from "@/ui/patterns/PackTile";
@@ -146,10 +145,8 @@ function ProfilePage() {
       ),
     placeholderData: keepPreviousData,
   });
-  const codeModsOn = useFeatureFlag("codeMods");
   const codeMods = useQuery({
     queryKey: ["user", username, "code-mods", tab === "mods" ? page : 1],
-    enabled: codeModsOn,
     queryFn: () =>
       parseResponse(
         api["code-mods"].$get({
@@ -358,23 +355,19 @@ function ProfilePage() {
               </div>
             ),
           },
-          ...(codeModsOn
-            ? [
-                {
-                  value: "mods" as const,
-                  label: "Mods",
-                  count: codeMods.data?.total,
-                  panel: (
-                    <CodeModPanel
-                      query={codeMods}
-                      label={`${name}'s mods`}
-                      page={tab === "mods" ? page : 1}
-                      onPage={(next) => update({ page: next > 1 ? next : undefined })}
-                    />
-                  ),
-                },
-              ]
-            : []),
+          {
+            value: "mods",
+            label: "Mods",
+            count: codeMods.data?.total,
+            panel: (
+              <CodeModPanel
+                query={codeMods}
+                label={`${name}'s mods`}
+                page={tab === "mods" ? page : 1}
+                onPage={(next) => update({ page: next > 1 ? next : undefined })}
+              />
+            ),
+          },
           {
             value: "likes",
             label: "Liked",

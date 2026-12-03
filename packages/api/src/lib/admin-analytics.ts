@@ -463,10 +463,7 @@ async function loadCodeModAnalytics(
   };
 }
 
-export async function loadAdminAnalytics(
-  db: Database,
-  { days, includeCodeMods }: { days: number; includeCodeMods: boolean }
-) {
+export async function loadAdminAnalytics(db: Database, { days }: { days: number }) {
   const now = new Date();
   const startAt = new Date(now);
   startAt.setUTCHours(0, 0, 0, 0);
@@ -682,7 +679,7 @@ export async function loadAdminAnalytics(
       .groupBy(targets.id)
       .orderBy(desc(count(downloads.id)))
       .limit(8),
-    includeCodeMods ? loadCodeModAnalytics(db, { startAt, prevStartAt }) : Promise.resolve(null),
+    loadCodeModAnalytics(db, { startAt, prevStartAt }),
   ]);
 
   const packDownloadsByDay = new Map(downloadActivity.map((row) => [row.day, row.count]));

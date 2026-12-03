@@ -32,7 +32,6 @@ import codeModsRoutes from "./routes/code-mods";
 import editorRoutes from "./routes/editor";
 import externalBuildsRoutes from "./routes/external-builds";
 import filesRoutes from "./routes/files";
-import flagsRoutes from "./routes/flags";
 import meetRoutes from "./routes/meet";
 import modDocsRoutes from "./routes/mod-docs";
 import competitionRoutes from "./routes/competition";
@@ -66,7 +65,6 @@ const app = new Hono<HonoEnv>()
   })
   .use("/api/*", generalApiRateLimit())
   .route("/api/files", filesRoutes)
-  .route("/api/flags", flagsRoutes)
   .route("/api/games", gamesRoutes)
   .route("/api/packs", packsRoutes)
   .route("/api/stats", statsRoutes)

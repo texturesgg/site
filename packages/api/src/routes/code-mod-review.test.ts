@@ -10,7 +10,7 @@ import {
 } from "@vgskins/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { fakeModSources } from "../test/mod-source";
 import { signIn } from "../test/session";
 import type { HonoEnv } from "../types";
@@ -110,7 +110,6 @@ beforeAll(async () => {
       },
     }),
   };
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
 });
 
 async function get(path: string) {

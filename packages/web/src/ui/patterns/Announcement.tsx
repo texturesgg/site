@@ -1,30 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLocation } from "@tanstack/react-router";
 import { useState } from "react";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { CloseIcon } from "../icons";
 import { IconButton, TextLink } from "../primitives";
 import { color, space, text } from "../tokens.stylex";
 import { layout } from "./layout";
 
-/**
- * The current announcement, and the one for viewers with code mods on. A new
- * id shows again to people who closed the last one.
- */
-const ANNOUNCEMENTS = {
-  current: {
-    id: "code-mods-preview",
-    message: "Native Melee and Luau code mods are coming soon to textures.gg.",
-    links: [{ to: "/docs/mods", label: "Preview the mod docs" }],
-  },
-  codeMods: {
-    id: "dec-2026-events",
-    message: "tgg-melee 1.0 is live with 25 days of Luau mods and a $500 mod competition.",
-    links: [
-      { to: "/advent-2026", label: "Advent of Mods" },
-      { to: "/competition", label: "Mod competition" },
-    ],
-  },
+/** The current announcement. A new id shows again to people who closed the last one. */
+const ANNOUNCEMENT = {
+  id: "dec-2026-events",
+  message: "tgg-melee 1.0 is live with 25 days of Luau mods and a $500 mod competition.",
+  links: [
+    { to: "/advent-2026", label: "Advent of Mods" },
+    { to: "/competition", label: "Mod competition" },
+  ],
 } as const;
 
 const storageKey = (id: string) => `announcement-dismissed:${id}`;
@@ -56,7 +45,7 @@ function wasDismissed(id: string): boolean {
 
 export function Announcement() {
   const { pathname } = useLocation();
-  const announcement = useFeatureFlag("codeMods") ? ANNOUNCEMENTS.codeMods : ANNOUNCEMENTS.current;
+  const announcement = ANNOUNCEMENT;
   const [dismissed, setDismissed] = useState<string[]>([]);
   if (
     dismissed.includes(announcement.id) ||

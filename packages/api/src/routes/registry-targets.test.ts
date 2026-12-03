@@ -8,7 +8,7 @@ import {
   games,
 } from "@vgskins/db";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { signIn } from "../test/session";
 import type { HonoEnv } from "../types";
 import registryRoutes from "./registry";
@@ -112,7 +112,6 @@ async function served(layout: Layout): Promise<string[]> {
 }
 
 beforeAll(async () => {
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   await signIn(db, "owner");
   await db.insert(games).values({
     id: "melee",

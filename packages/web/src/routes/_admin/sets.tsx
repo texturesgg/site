@@ -5,7 +5,6 @@ import { codeModRangeSchema, codeModSetNameSchema, putCodeModSetSchema } from "@
 import { type InferResponseType, parseResponse } from "hono/client";
 import { useState } from "react";
 import { api, apiError } from "@/lib/api";
-import { featureFlag } from "@/lib/feature-flags";
 import { CloseIcon } from "@/ui/icons";
 import { EmptyState } from "@/ui/patterns/EmptyState";
 import { Button, IconButton, Select, Switch, TextArea, TextField } from "@/ui/primitives";
@@ -18,8 +17,7 @@ export const Route = createFileRoute("/_admin/sets")({
   beforeLoad: ({ context }) => {
     if (context.role !== "admin") throw redirect({ to: "/admin" });
   },
-  loader: async ({ context }) => {
-    if (!(await featureFlag(context.queryClient, "codeMods"))) throw redirect({ to: "/admin" });
+  loader: async () => {
     const [sets, mods] = await Promise.all([
       // Fresh, not the public minute-long cache, so a save shows at once.
       parseResponse(api.registry.sets.$get(undefined, { init: { cache: "no-store" } })),

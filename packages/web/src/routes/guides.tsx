@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { createFileRoute } from "@tanstack/react-router";
 import { PRIMARY_GAME_SLUG } from "@vgskins/shared";
-import { featureFlag, useFeatureFlag } from "@/lib/feature-flags";
 import {
   Article,
   ArticleSection,
@@ -23,21 +22,13 @@ export const Route = createFileRoute("/guides")({
   validateSearch: (search: Record<string, unknown>): { method?: Method } => ({
     method: search.method === "dtw" || search.method === "mods" ? search.method : undefined,
   }),
-  loader: async ({ context }) => ({
-    codeMods: await featureFlag(context.queryClient, "codeMods").catch(() => false),
-  }),
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
-      {
-        title: loaderData?.codeMods
-          ? "Install guides - textures.gg"
-          : "How to install texture mods - textures.gg",
-      },
+      { title: "Install guides - textures.gg" },
       {
         name: "description",
-        content: loaderData?.codeMods
-          ? "How to install Melee skins, set up tgg-melee, and play with mod sets using the textures.gg app or DAT Texture Wizard."
-          : "Learn how to apply texture mods to Super Smash Bros. Melee using the textures.gg desktop app or DAT Texture Wizard.",
+        content:
+          "How to install Melee skins, set up tgg-melee, and play with mod sets using the textures.gg app or DAT Texture Wizard.",
       },
     ],
   }),
@@ -59,36 +50,22 @@ const styles = stylex.create({
 });
 
 function Guides() {
-  const codeMods = useFeatureFlag("codeMods");
   const { method } = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  const active: Method = method === "mods" && !codeMods ? "desktop" : (method ?? "desktop");
+  const active: Method = method ?? "desktop";
 
-  const items: TabItem<Method>[] = codeMods
-    ? [
-        { value: "desktop", label: "Skins in the app", panel: <DesktopGuide codeMods /> },
-        { value: "mods", label: "Mods and tgg-melee", panel: <ModsGuide /> },
-        { value: "dtw", label: "DAT Texture Wizard", panel: <DtwGuide /> },
-      ]
-    : [
-        {
-          value: "desktop",
-          label: "The app (recommended)",
-          panel: <DesktopGuide codeMods={false} />,
-        },
-        { value: "dtw", label: "DAT Texture Wizard", panel: <DtwGuide /> },
-      ];
+  const items: TabItem<Method>[] = [
+    { value: "desktop", label: "Skins in the app", panel: <DesktopGuide /> },
+    { value: "mods", label: "Mods and tgg-melee", panel: <ModsGuide /> },
+    { value: "dtw", label: "DAT Texture Wizard", panel: <DtwGuide /> },
+  ];
 
   return (
     <div {...stylex.props(layout.container, layout.page, styles.page)}>
       <PageHeader
-        title={codeMods ? "Install guides" : "How to install texture mods"}
-        description={
-          codeMods
-            ? "Install skins into your Melee ISO, set up tgg-melee with mod sets, or patch textures by hand with DAT Texture Wizard."
-            : "There are two ways to get texture mods into Melee. The app does it all for you, or DAT Texture Wizard works if you'd rather do it by hand."
-        }
+        title="Install guides"
+        description="Install skins into your Melee ISO, set up tgg-melee with mod sets, or patch textures by hand with DAT Texture Wizard."
       />
       <div {...stylex.props(layout.narrow)}>
         <Tabs<Method>
@@ -107,7 +84,7 @@ function Guides() {
   );
 }
 
-function DesktopGuide({ codeMods }: { codeMods: boolean }) {
+function DesktopGuide() {
   return (
     <Article>
       <ArticleSection title="What you'll need">
@@ -145,10 +122,8 @@ function DesktopGuide({ codeMods }: { codeMods: boolean }) {
           </Step>
           <Step number={3}>
             <p>
-              <Strong>Hit Add and install.</Strong>{" "}
-              {codeMods
-                ? "The skin applies in tgg-melee, and you can also write it into your Slippi ISO. It stays in your library if you want it again later."
-                : "The skin goes straight into your ISO, and it stays in your library if you want it again later."}
+              <Strong>Hit Add and install.</Strong> The skin applies in tgg-melee, and you can also
+              write it into your Slippi ISO. It stays in your library if you want it again later.
             </p>
           </Step>
         </Steps>
@@ -156,9 +131,9 @@ function DesktopGuide({ codeMods }: { codeMods: boolean }) {
 
       <ArticleSection title="That's it">
         <p>
-          Load up {codeMods ? "tgg-melee or Slippi" : "Slippi"} and play. Changed your mind?{" "}
-          <Strong>Undo</Strong> puts back what was there, and <Strong>Restore vanilla</Strong>{" "}
-          brings any costume back to the original.
+          Load up tgg-melee or Slippi and play. Changed your mind? <Strong>Undo</Strong> puts back
+          what was there, and <Strong>Restore vanilla</Strong> brings any costume back to the
+          original.
         </p>
       </ArticleSection>
     </Article>

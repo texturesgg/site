@@ -5,7 +5,6 @@ import { PRIMARY_GAME_SLUG } from "@vgskins/shared";
 import type { CompetitionState } from "@vgskins/shared/competition";
 import { competitionQuery } from "@/lib/competition-queries";
 import type { ReactNode } from "react";
-import { requireFeatureFlag } from "@/lib/feature-flags";
 import { Article, ArticleSection, BulletList, Step, Steps } from "@/ui/patterns/Article";
 import { VoteButton, YourVotes } from "@/ui/patterns/CompetitionVote";
 import { layout } from "@/ui/patterns/layout";
@@ -13,8 +12,8 @@ import { PageHeader } from "@/ui/patterns/PageHeader";
 import { TextAnchor, TextLink } from "@/ui/primitives";
 import { color, font, radius, space, text } from "@/ui/tokens.stylex";
 
-// The December 2026 mod competition, behind the code-mods flag: its entries
-// and votes (the API enforces the rules, packages/shared/src/competition.ts).
+// The December 2026 mod competition: its entries and votes
+// (the API enforces the rules, packages/shared/src/competition.ts).
 
 const PRIZES = [
   { place: "1st", amount: "$250" },
@@ -24,7 +23,6 @@ const PRIZES = [
 
 export const Route = createFileRoute("/competition")({
   loader: async ({ context }) => {
-    await requireFeatureFlag(context.queryClient, "codeMods");
     void context.queryClient.prefetchQuery(competitionQuery());
   },
   head: () => ({

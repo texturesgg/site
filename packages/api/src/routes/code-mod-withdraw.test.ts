@@ -8,7 +8,7 @@ import {
   games,
 } from "@vgskins/db";
 import { Hono } from "hono";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import { signIn } from "../test/session";
 import type { HonoEnv } from "../types";
@@ -68,7 +68,6 @@ async function catalog(layout = LINUX) {
 const hash = (seed: string) => seed.repeat(64).slice(0, 64);
 
 beforeAll(async () => {
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   moderator = await signIn(db, "moderator", "moderator");
   player = await signIn(db, "player");
   await signIn(db, "maker");

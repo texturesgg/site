@@ -10,7 +10,6 @@ import {
 } from "@/content/advent-2026/days";
 import { useAuth } from "@/contexts/auth-context";
 import { appLinks } from "@/lib/app-links";
-import { requireFeatureFlag } from "@/lib/feature-flags";
 import { InstallActions } from "@/ui/patterns/InstallActions";
 import { layout } from "@/ui/patterns/layout";
 import { Markdown } from "@/ui/patterns/Markdown";
@@ -19,8 +18,7 @@ import { Badge, TextLink } from "@/ui/primitives";
 import { color, font, motion, radius, space, text, tracking } from "@/ui/tokens.stylex";
 
 export const Route = createFileRoute("/advent-2026/$day")({
-  loader: async ({ context, params }) => {
-    await requireFeatureFlag(context.queryClient, "codeMods");
+  loader: ({ params }) => {
     const entry = getAdventDay(params.day);
     if (!entry) throw notFound();
     return { entry };

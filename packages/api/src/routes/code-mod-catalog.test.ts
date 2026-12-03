@@ -8,7 +8,7 @@ import {
   games,
 } from "@vgskins/db";
 import { Hono } from "hono";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { signIn } from "../test/session";
 import type { HonoEnv } from "../types";
 import codeModsRoutes from "./code-mods";
@@ -20,7 +20,6 @@ const LAYOUT = "0123456789abcdef";
 let cookie: string;
 
 beforeAll(async () => {
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   cookie = await signIn(db, "player");
   await signIn(db, "owner");
   await db.insert(games).values({

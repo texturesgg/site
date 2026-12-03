@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { createFileRoute } from "@tanstack/react-router";
 import { GITHUB_URL } from "@/lib/config";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { layout } from "@/ui/patterns/layout";
 import { PageHeader } from "@/ui/patterns/PageHeader";
 import { AnchorButton, Badge, ButtonLink, TextAnchor, TextLink } from "@/ui/primitives";
@@ -159,8 +158,6 @@ const styles = stylex.create({
 });
 
 function ToolsIndex() {
-  const codeMods = useFeatureFlag("codeMods");
-
   return (
     <div {...stylex.props(layout.container, layout.page, styles.page)}>
       <PageHeader
@@ -202,9 +199,8 @@ function ToolsIndex() {
               </div>
             </div>
             <p {...stylex.props(styles.cardBody)}>
-              {codeMods
-                ? "Install Melee skins into Slippi, download and launch tgg-melee with mod sets, edit textures in 3D, and manage replays from one desktop app."
-                : "Browse and install Melee texture packs into your Slippi ISO without manually juggling DAT Texture Wizard or ISO rebuilds."}
+              Install Melee skins into Slippi, download and launch tgg-melee with mod sets, edit
+              textures in 3D, and manage replays from one desktop app.
             </p>
             <div {...stylex.props(styles.cardActions)}>
               <ButtonLink to="/download" variant="primary">
@@ -223,9 +219,8 @@ function ToolsIndex() {
             <div {...stylex.props(styles.rowText)}>
               <span {...stylex.props(styles.guideTitle)}>Install guides</span>
               <p {...stylex.props(styles.guideDesc)}>
-                {codeMods
-                  ? "Step-by-step setup for Slippi texture packs, tgg-melee mod sets, and manual DAT Texture Wizard patching."
-                  : "Step-by-step setup for installing texture packs with the desktop app or DAT Texture Wizard."}
+                Step-by-step setup for Slippi texture packs, tgg-melee mod sets, and manual DAT
+                Texture Wizard patching.
               </p>
             </div>
             <ButtonLink to="/guides" variant="secondary">

@@ -24,7 +24,6 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { requireAdmin, requireAuth } from "../lib/auth";
 import { listEntries } from "../lib/competition";
-import { requireCodeMods } from "../lib/feature-flags";
 import { validationHook } from "../lib/validation";
 import type { HonoEnv } from "../types";
 
@@ -35,7 +34,7 @@ import type { HonoEnv } from "../types";
 const ID = COMPETITION.id;
 
 const app = new Hono<HonoEnv>()
-  .use(requireAuth, requireAdmin, requireCodeMods)
+  .use(requireAuth, requireAdmin)
   .get(
     "/",
     describeRoute({

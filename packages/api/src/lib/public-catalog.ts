@@ -28,7 +28,6 @@ import {
 import { and, count, eq, isNull, max } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../types";
-import { codeModsEnabled } from "./feature-flags";
 import {
   docsCacheHeader,
   getTggMeleeReleases,
@@ -105,7 +104,7 @@ export async function getUserOpenGraphData(
 
 export async function getPublicSitemapData(env: Env): Promise<PublicSitemap> {
   const db = createDb(env.DB);
-  const [allGames, allPacks, allUsers, codeModsPublic] = await Promise.all([
+  const [allGames, allPacks, allUsers, mods, sets, docs] = await Promise.all([
     db
       .select({
         slug: games.slug,
@@ -128,21 +127,13 @@ export async function getPublicSitemapData(env: Env): Promise<PublicSitemap> {
       })
       .from(users)
       .where(and(eq(users.onboardingCompleted, true), notBanned())),
-    codeModsEnabled(env.FLAGS, null),
-  ]);
-
-  // Mods and sets are listed only once code mods are on for everyone.
-  // Mod docs are already public as a pre-launch preview.
-  const [mods, sets, docs] = await Promise.all([
-    codeModsPublic
-      ? db
-          .select({ id: codeMods.slug, updatedAt: max(codeModReleases.publishedAt) })
-          .from(codeMods)
-          .innerJoin(codeModReleases, eq(codeModReleases.codeModId, codeMods.id))
-          .where(and(eq(codeModReleases.status, "approved"), isNull(codeMods.deletedAt)))
-          .groupBy(codeMods.slug)
-      : Promise.resolve([]),
-    codeModsPublic ? db.select({ name: codeModSets.name }).from(codeModSets) : Promise.resolve([]),
+    db
+      .select({ id: codeMods.slug, updatedAt: max(codeModReleases.publishedAt) })
+      .from(codeMods)
+      .innerJoin(codeModReleases, eq(codeModReleases.codeModId, codeMods.id))
+      .where(and(eq(codeModReleases.status, "approved"), isNull(codeMods.deletedAt)))
+      .groupBy(codeMods.slug),
+    db.select({ name: codeModSets.name }).from(codeModSets),
     resolveModDocs(env, "latest")
       .then((resolved) => (resolved ? orderedDocsPages(resolved.index) : []))
       .catch((err) => {
@@ -161,13 +152,9 @@ export async function getPublicSitemapData(env: Env): Promise<PublicSitemap> {
   };
 }
 
-// Code mods and sets answer only while the code-mods flag is on for someone
-// signed out, so with it off a mod link shows no more than it did before.
-
 /** A listed code mod, for its link's tags and share card, or null. */
 export async function getModShareData(env: Env, rawId: unknown): Promise<ModShare | null> {
   const id = codeModSlugSchema.parse(rawId);
-  if (!(await codeModsEnabled(env.FLAGS, null))) return null;
   const db = createDb(env.DB);
   const summary = await loadModSummary(db, env.API_BASE_URL, id);
   if (!summary) return null;
@@ -186,7 +173,6 @@ export async function getModShareData(env: Env, rawId: unknown): Promise<ModShar
 /** A set, for its link's tags and share card, or null. */
 export async function getSetShareData(env: Env, rawName: unknown): Promise<SetShare | null> {
   const name = codeModSetNameSchema.parse(rawName);
-  if (!(await codeModsEnabled(env.FLAGS, null))) return null;
   const db = createDb(env.DB);
   const [[set], [{ modCount }]] = await Promise.all([
     db.select().from(codeModSets).where(eq(codeModSets.name, name)),
@@ -210,7 +196,6 @@ const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
  */
 export async function getShareIcon(env: Env, rawSha256: unknown): Promise<Uint8Array | null> {
   const sha256 = Sha256.parse(rawSha256);
-  if (!(await codeModsEnabled(env.FLAGS, null))) return null;
   const db = createDb(env.DB);
   const [image] = await db
     .select({ sha256: codeModReleaseImages.sha256 })

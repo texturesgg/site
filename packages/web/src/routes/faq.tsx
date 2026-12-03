@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { createFileRoute } from "@tanstack/react-router";
 import { PRIMARY_GAME_SLUG } from "@vgskins/shared";
 import { DISCORD_URL, GITHUB_URL } from "@/lib/config";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { Article, ArticleSection, BulletList, Code, Strong } from "@/ui/patterns/Article";
 import { layout } from "@/ui/patterns/layout";
 import { PageHeader } from "@/ui/patterns/PageHeader";
@@ -65,8 +64,6 @@ const styles = stylex.create({
 });
 
 function Faq() {
-  const codeMods = useFeatureFlag("codeMods");
-
   return (
     <div {...stylex.props(layout.container, layout.page, styles.page)}>
       <PageHeader
@@ -207,17 +204,12 @@ function Faq() {
               To build a code mod for <Code>tgg-melee</Code>, start with the{" "}
               <TextLink to="/docs/mods">mod docs</TextLink>. Most mods are Luau scripts that hot
               reload while the game runs, ship as one package for Windows, macOS, and Linux, and
-              publish directly with <Code>tgg mod publish</Code>.
-              {codeMods ? (
-                <>
-                  {" "}
-                  You can also browse published mods and sets on{" "}
-                  <TextLink to="/games/$slug/mods" params={{ slug: PRIMARY_GAME_SLUG }}>
-                    Mods
-                  </TextLink>
-                  .
-                </>
-              ) : null}
+              publish directly with <Code>tgg mod publish</Code>. You can also browse published mods
+              and sets on{" "}
+              <TextLink to="/games/$slug/mods" params={{ slug: PRIMARY_GAME_SLUG }}>
+                Mods
+              </TextLink>
+              .
             </p>
           </ArticleSection>
 

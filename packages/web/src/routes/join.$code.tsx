@@ -3,7 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { normalizeRoomCode } from "@vgskins/shared/meet";
 import { useEffect, useRef } from "react";
 import { appLinks } from "@/lib/app-links";
-import { requireFeatureFlag } from "@/lib/feature-flags";
 import { DownloadIcon } from "@/ui/icons";
 import { EmptyState } from "@/ui/patterns/EmptyState";
 import { layout } from "@/ui/patterns/layout";
@@ -16,9 +15,6 @@ import { color, font, radius, space, text } from "@/ui/tokens.stylex";
  * so the app shares this page, which opens textures-gg://join/CODE.
  */
 export const Route = createFileRoute("/join/$code")({
-  loader: async ({ context }) => {
-    await requireFeatureFlag(context.queryClient, "codeMods");
-  },
   head: () => ({
     meta: [{ title: "Join a room - textures.gg" }, { name: "robots", content: "noindex" }],
   }),

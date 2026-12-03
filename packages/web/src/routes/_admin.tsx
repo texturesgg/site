@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as stylex from "@stylexjs/stylex";
 import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
 import { api, isTwoFactorRequired } from "@/lib/api";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { authClient, type UserRole } from "@/lib/auth-client";
 import { sessionQuery } from "@/lib/session";
 import { layout } from "@/ui/patterns/layout";
@@ -81,7 +80,6 @@ function AdminLayout() {
   // Every moderator action needs this session to have proved two-factor sign-in
   const needsTwoFactor = isTwoFactorRequired(error);
   const isAdmin = role === "admin";
-  const codeMods = useFeatureFlag("codeMods");
   const pendingReview = stats ? stats.pendingPacks + stats.pendingCodeModReleases : undefined;
 
   return (
@@ -135,8 +133,8 @@ function AdminLayout() {
                 Users
               </NavTab>
             )}
-            {isAdmin && codeMods && <NavTab to="/sets">Sets</NavTab>}
-            {isAdmin && codeMods && <NavTab to="/competition-audit">Competition</NavTab>}
+            {isAdmin && <NavTab to="/sets">Sets</NavTab>}
+            {isAdmin && <NavTab to="/competition-audit">Competition</NavTab>}
             {isAdmin && <NavTab to="/analytics">Analytics</NavTab>}
           </NavTabs>
           <Outlet />

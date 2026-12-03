@@ -4,7 +4,6 @@ import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { ChevronDownIcon, FiltersIcon } from "@/ui/icons";
 import { EmptyState } from "@/ui/patterns/EmptyState";
 import { layout } from "@/ui/patterns/layout";
@@ -152,7 +151,6 @@ function BrowsePage() {
   const { slug } = Route.useParams();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/games/$slug/" });
-  const codeMods = useFeatureFlag("codeMods");
 
   const sort: SortMode = search.sort ?? "hot";
   const period: Period = search.period ?? "all";
@@ -243,7 +241,7 @@ function BrowsePage() {
   return (
     <div {...stylex.props(layout.container, layout.page, styles.page)}>
       <PageHeader
-        title={codeMods ? "Textures" : "Explore"}
+        title="Textures"
         description={
           <>
             {game.name} ·{" "}
@@ -266,16 +264,14 @@ function BrowsePage() {
         }
       />
 
-      {codeMods && (
-        <NavTabs label="Catalog sections">
-          <NavTab to="/games/$slug" params={{ slug }} activeOptions={{ exact: true }}>
-            Textures
-          </NavTab>
-          <NavTab to="/games/$slug/mods" params={{ slug }}>
-            Mods
-          </NavTab>
-        </NavTabs>
-      )}
+      <NavTabs label="Catalog sections">
+        <NavTab to="/games/$slug" params={{ slug }} activeOptions={{ exact: true }}>
+          Textures
+        </NavTab>
+        <NavTab to="/games/$slug/mods" params={{ slug }}>
+          Mods
+        </NavTab>
+      </NavTabs>
 
       <div {...stylex.props(styles.bar)}>
         <div {...stylex.props(styles.wideOnly)}>

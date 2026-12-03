@@ -35,13 +35,12 @@ import {
   trimVotes,
   voterSnapshot,
 } from "../lib/competition";
-import { requireCodeMods } from "../lib/feature-flags";
 import { getClientIp, rateLimitByUser } from "../lib/rate-limit";
 import { validationHook } from "../lib/validation";
 import type { HonoEnv } from "../types";
 
 // The December 2026 mod competition: entries, votes and the follow bonus.
-// Everything is behind the code-mods flag; every rule is enforced here.
+// Every rule is enforced here.
 
 const ID = COMPETITION.id;
 const ModParam = z.object({ mod: codeModSlugSchema });
@@ -61,7 +60,6 @@ const app = new Hono<HonoEnv>()
       responses: { 200: { description: "The competition" } },
     }),
     optionalAuth,
-    requireCodeMods,
     async (c) => {
       const db = createDb(c.env.DB);
       const user = c.get("user");
@@ -83,7 +81,6 @@ const app = new Hono<HonoEnv>()
   .put(
     "/votes/:mod",
     requireAuth,
-    requireCodeMods,
     limitChanges,
     zValidator("param", ModParam, validationHook),
     async (c) => {
@@ -123,7 +120,6 @@ const app = new Hono<HonoEnv>()
   .delete(
     "/votes/:mod",
     requireAuth,
-    requireCodeMods,
     limitChanges,
     zValidator("param", ModParam, validationHook),
     async (c) => {
@@ -152,7 +148,7 @@ const app = new Hono<HonoEnv>()
   )
 
   // "I follow @texturesgg": the extra votes, with X linked
-  .put("/follow", requireAuth, requireCodeMods, limitChanges, async (c) => {
+  .put("/follow", requireAuth, limitChanges, async (c) => {
     const db = createDb(c.env.DB);
     const user = c.get("user");
     const closed = closedReason(Date.now());
@@ -186,7 +182,7 @@ const app = new Hono<HonoEnv>()
   })
 
   // Withdraw the follow claim: the newest votes past one go back
-  .delete("/follow", requireAuth, requireCodeMods, limitChanges, async (c) => {
+  .delete("/follow", requireAuth, limitChanges, async (c) => {
     const db = createDb(c.env.DB);
     const user = c.get("user");
     const closed = closedReason(Date.now());
@@ -214,7 +210,6 @@ const app = new Hono<HonoEnv>()
       responses: { 200: { description: "Entered" } },
     }),
     requireAuth,
-    requireCodeMods,
     limitChanges,
     zValidator("param", ModParam, validationHook),
     zValidator("json", enterCompetitionSchema, validationHook),
@@ -253,7 +248,6 @@ const app = new Hono<HonoEnv>()
   .delete(
     "/entries/:mod",
     requireAuth,
-    requireCodeMods,
     limitChanges,
     zValidator("param", ModParam, validationHook),
     async (c) => {

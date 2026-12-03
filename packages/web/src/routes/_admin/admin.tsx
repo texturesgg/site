@@ -6,7 +6,6 @@ import { type InferResponseType, parseResponse } from "hono/client";
 import { useState } from "react";
 import { api, apiError, getThumbnailUrl } from "@/lib/api";
 import { type PackSafetySummary, summarizePackSafety } from "@/lib/dat-safety";
-import { featureFlag } from "@/lib/feature-flags";
 import { NETPLAY_LABELS } from "@/lib/format";
 import { DisplayOnly } from "@/ui/patterns/DisplayOnly";
 import { EmptyState } from "@/ui/patterns/EmptyState";
@@ -15,12 +14,10 @@ import { Badge, Button } from "@/ui/primitives";
 import { color, font, radius, space, text } from "@/ui/tokens.stylex";
 
 export const Route = createFileRoute("/_admin/admin")({
-  loader: async ({ context }) => {
+  loader: async () => {
     const [packs, codeMods] = await Promise.all([
       parseResponse(api.admin.packs.pending.$get()),
-      featureFlag(context.queryClient, "codeMods").then((on) =>
-        on ? parseResponse(api.admin["code-mods"].releases.pending.$get()) : { items: [] }
-      ),
+      parseResponse(api.admin["code-mods"].releases.pending.$get()),
     ]);
     return { pending: packs.items, releases: codeMods.items };
   },

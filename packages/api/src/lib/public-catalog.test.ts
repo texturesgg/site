@@ -23,19 +23,11 @@ import {
   parsePublicCatalogIdentifier,
 } from "./public-catalog";
 
-// A mod link's tags and share card, and the sitemap's mod and set pages, show
-// only while code mods are on for people signed out: with the flag off, a
-// link to a mod shows what it did before mods had cards.
+// Public catalog share cards, mod docs metadata, and sitemap data.
 
 const db = createDb(env.DB);
 const NOW = new Date();
 const ICON = "c".repeat(64);
-
-function codeModsForEveryone(on: boolean) {
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockImplementation(async (_key, fallback, context) =>
-    context?.role === "anonymous" ? on : fallback
-  );
-}
 
 beforeAll(async () => {
   await signIn(db, "owner");
@@ -149,28 +141,7 @@ beforeAll(async () => {
   });
 });
 
-it("hides mods, sets, and icons while code mods are off, but keeps mod docs public", async () => {
-  codeModsForEveryone(false);
-  expect(await getModShareData(env, "tgg.ucf")).toBeNull();
-  expect(await getSetShareData(env, "competitive")).toBeNull();
-  expect(await getShareIcon(env, ICON)).toBeNull();
-  expect(await getModDocsMeta(env, "latest", "start/quickstart")).toEqual({
-    title: "Your first mod - Making mods - textures.gg",
-    description: "Five minutes.",
-    canonicalPath: "/docs/mods/latest/start/quickstart",
-  });
-  expect(await getModDocsRawFile(env, "latest", "llms.txt")).toMatchObject({
-    contentType: "text/plain; charset=utf-8",
-    body: "# tgg-melee mod docs\n",
-  });
-  const sitemap = await getPublicSitemapData(env);
-  expect(sitemap.mods).toEqual([]);
-  expect(sitemap.sets).toEqual([]);
-  expect(sitemap.docs).toEqual(["index", "start/quickstart", "native/hooks"]);
-});
-
-it("describes mods, sets, and mod docs once code mods are on for everyone", async () => {
-  codeModsForEveryone(true);
+it("describes mods, sets, and mod docs", async () => {
   expect(await getModShareData(env, "tgg.ucf")).toEqual({
     id: "tgg.ucf",
     name: "UCF",

@@ -51,12 +51,10 @@ async function call(path: string, cookie?: string) {
 let adminCookie: string;
 let modCookie: string;
 let userCookie: string;
-let flagsSpy: ReturnType<typeof vi.spyOn>;
 
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  flagsSpy = vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
 
   adminCookie = await signIn(db, "analytics-admin", "admin");
   modCookie = await signIn(db, "analytics-mod", "moderator");
@@ -390,7 +388,6 @@ beforeAll(async () => {
 
 afterAll(() => {
   vi.useRealTimers();
-  flagsSpy.mockRestore();
 });
 
 describe("admin analytics", () => {
@@ -470,13 +467,7 @@ describe("admin analytics", () => {
     expect(data.activity.reduce((s, d) => s + d.packDownloads, 0)).toBe(3);
   });
 
-  it("returns code-mod analytics when the flag is on and omits them when off", async () => {
-    flagsSpy.mockResolvedValueOnce(false);
-    const offRes = await call("/api/admin/analytics?days=7", adminCookie);
-    const offData = (await offRes.json()) as { codeMods: unknown };
-    expect(offData.codeMods).toBeNull();
-
-    flagsSpy.mockResolvedValueOnce(true);
+  it("returns code-mod analytics", async () => {
     const onRes = await call("/api/admin/analytics?days=7", adminCookie);
     const onData = (await onRes.json()) as {
       codeMods: {
@@ -561,20 +552,13 @@ describe("admin analytics", () => {
     );
   });
 
-  it("includes pendingCodeModReleases in /api/admin/stats when code mods are enabled", async () => {
-    flagsSpy.mockResolvedValueOnce(true);
+  it("includes pendingCodeModReleases in /api/admin/stats", async () => {
     const on = (await (await call("/api/admin/stats", modCookie)).json()) as {
       pendingPacks: number;
       pendingCodeModReleases: number;
     };
     expect(on.pendingPacks).toBe(1);
     expect(on.pendingCodeModReleases).toBe(1);
-
-    flagsSpy.mockResolvedValueOnce(false);
-    const off = (await (await call("/api/admin/stats", modCookie)).json()) as {
-      pendingCodeModReleases: number;
-    };
-    expect(off.pendingCodeModReleases).toBe(0);
   });
 
   it("records a code_mod_installs row and bypasses edge caching on ?for=install", async () => {
