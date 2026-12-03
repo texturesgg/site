@@ -45,6 +45,7 @@ import {
   type SelectOption,
   TextArea,
   TextField,
+  TextLink,
 } from "@/ui/primitives";
 import { color, font, radius, space, text, tracking } from "@/ui/tokens.stylex";
 
@@ -526,6 +527,11 @@ function UploadPage() {
             <h2 id="files-heading" {...stylex.props(styles.sectionTitle)}>
               Files
             </h2>
+            <p {...stylex.props(styles.sectionHint)}>
+              Authoring custom skins or stages in Blender? Use{" "}
+              <TextLink to="/tools/blender">tgg-blender</TextLink> for direct .dat import/export and
+              MEP-1 safety checks.
+            </p>
             <FileDropZone
               accept={`${MOD_FILE_ACCEPT},${IMAGE_ACCEPT}`}
               title={mods.length > 0 ? "Add more files" : "Drop .dat files and screenshots here"}
