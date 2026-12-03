@@ -6,5 +6,13 @@
       "x86_64-windows-gnu": "f6fc55f2972ad7d7592b163a708e6cc6bd172fdb546ec82d834118548fb406d0",
       "aarch64-apple-darwin": "32194b57fe1c59a34aeb4e43e025cac0332a9b6fccee55bd2bb540da8b771b55"
     }
+  },
+  {
+    "version": "1.1.0",
+    "sdks": {
+      "x86_64-linux-gnu": "271c5065aa2c9473b6a9da974a60ce591ae1209327f6854a78f02af4418fdd9f",
+      "x86_64-windows-gnu": "aa2d791134516a5c7982ede17bcd0c0d6e6ad8c8fe0afc804f34add918966329",
+      "aarch64-apple-darwin": "914e9cf436e3b468f853b68e5bfee61f52f1c09db2f11088f7a5d82ff860f2e9"
+    }
   }
 ]
