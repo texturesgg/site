@@ -67,6 +67,7 @@ export function SiteFooter() {
               <FooterLink to="/competition">Competition</FooterLink>
             </>
           )}
+          <FooterLink to="/tools">Tools</FooterLink>
           <FooterLink to="/docs/mods">Docs</FooterLink>
           <FooterLink to="/faq">FAQ</FooterLink>
           <FooterLink to="/about">About</FooterLink>

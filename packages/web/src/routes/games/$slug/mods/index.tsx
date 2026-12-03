@@ -10,6 +10,7 @@ import { EmptyState } from "@/ui/patterns/EmptyState";
 import { FindMatch } from "@/ui/patterns/FindMatch";
 import { layout } from "@/ui/patterns/layout";
 import { ModGrid } from "@/ui/patterns/ModTile";
+import { NavTab, NavTabs } from "@/ui/patterns/NavTabs";
 import { PageHeader } from "@/ui/patterns/PageHeader";
 import { SetGrid } from "@/ui/patterns/SetCard";
 import { SearchField, Select, ToggleGroup, type ToggleOption } from "@/ui/primitives";
@@ -220,6 +221,15 @@ function Mods() {
           )
         }
       />
+
+      <NavTabs label="Catalog sections">
+        <NavTab to="/games/$slug" params={{ slug: game.slug }} activeOptions={{ exact: true }}>
+          Textures
+        </NavTab>
+        <NavTab to="/games/$slug/mods" params={{ slug: game.slug }}>
+          Mods
+        </NavTab>
+      </NavTabs>
 
       {game.slug === PRIMARY_GAME_SLUG && !filtering && <FindMatch />}
 

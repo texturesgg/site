@@ -135,6 +135,8 @@ describe("public catalog RPC rendering", () => {
       docs: ["index", "start/quickstart", "guides/hud"],
     });
 
+    expect(xml).toContain("https://textures.gg/tools");
+    expect(xml).toContain("https://textures.gg/tools/blender");
     expect(xml).toContain("https://textures.gg/games/melee");
     expect(xml).toContain("https://textures.gg/games/melee/packs/falcon-pack");
     expect(xml).toContain("https://textures.gg/users/Ciao");
@@ -380,6 +382,22 @@ describe("code mod links", () => {
     const faqHtml = await faq.text();
     expect(faqHtml).toContain("<title>FAQ - textures.gg</title>");
     expect(faqHtml).toContain('<link rel="canonical" href="https://textures.gg/faq" />');
+
+    const tools = await worker.fetch(
+      new Request("https://textures.gg/tools/blender", {
+        headers: { "user-agent": "Discordbot/2.0" },
+      }),
+      flagOff,
+      { waitUntil: () => undefined }
+    );
+    expect(tools.status).toBe(200);
+    const toolsHtml = await tools.text();
+    expect(toolsHtml).toContain(
+      "<title>tgg-blender - Blender extension for Melee .dat &amp; live hot-reload - textures.gg</title>"
+    );
+    expect(toolsHtml).toContain(
+      '<link rel="canonical" href="https://textures.gg/tools/blender" />'
+    );
   });
 
   it("serves llms.txt, raw markdown pages, and tgg.luau directly, and 404s when unavailable", async () => {

@@ -8,6 +8,7 @@ import { useFeatureFlag } from "@/lib/feature-flags";
 import { ChevronDownIcon, FiltersIcon } from "@/ui/icons";
 import { EmptyState } from "@/ui/patterns/EmptyState";
 import { layout } from "@/ui/patterns/layout";
+import { NavTab, NavTabs } from "@/ui/patterns/NavTabs";
 import { PageHeader } from "@/ui/patterns/PageHeader";
 import { PackGrid, PackGridSkeleton } from "@/ui/patterns/PackTile";
 import { Pagination } from "@/ui/patterns/Pagination";
@@ -264,6 +265,17 @@ function BrowsePage() {
           </div>
         }
       />
+
+      {codeMods && (
+        <NavTabs label="Catalog sections">
+          <NavTab to="/games/$slug" params={{ slug }} activeOptions={{ exact: true }}>
+            Textures
+          </NavTab>
+          <NavTab to="/games/$slug/mods" params={{ slug }}>
+            Mods
+          </NavTab>
+        </NavTabs>
+      )}
 
       <div {...stylex.props(styles.bar)}>
         <div {...stylex.props(styles.wideOnly)}>
