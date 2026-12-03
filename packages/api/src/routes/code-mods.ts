@@ -21,7 +21,6 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { optionalAuth, requireAuth } from "../lib/auth";
 import { layoutSummary } from "../lib/code-mod-layouts";
-import { requireCodeMods } from "../lib/feature-flags";
 import { rateLimitByUser } from "../lib/rate-limit";
 import {
   canViewUnapprovedReleases,
@@ -66,9 +65,7 @@ function shippedFiles(manifest: Record<string, unknown> | null): { path: string;
 // Code mods: mods for tgg-melee. Creating one makes its Artifacts repo
 // (mod-<id>), its owner pushes tags to it with a short-lived token from here,
 // and packages/mod-build builds each tag. Moderators review releases in
-// routes/admin.ts. Reads are public under the code mod visibility rule
-// (lib/queries.ts); creating a mod and publishing to it sit behind the
-// codeMods flag.
+// routes/admin.ts.
 const app = new Hono<HonoEnv>()
   .use("*", optionalAuth)
 
@@ -158,7 +155,6 @@ const app = new Hono<HonoEnv>()
   // Create a code mod and its source repo
   .post(
     "/",
-    requireCodeMods,
     requireAuth,
     rateLimitByUser((env) => env.RATE_LIMIT_UPLOAD),
     zValidator("json", createCodeModSchema, validationHook),
@@ -312,7 +308,6 @@ const app = new Hono<HonoEnv>()
   // Mint a write token for the owner to push to the mod's source repo
   .post(
     "/:slug/push-token",
-    requireCodeMods,
     requireAuth,
     zValidator("param", SlugParam, validationHook),
     async (c) => {

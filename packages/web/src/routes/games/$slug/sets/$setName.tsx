@@ -4,7 +4,6 @@ import { PRIMARY_GAME_SLUG } from "@vgskins/shared";
 import { parseResponse } from "hono/client";
 import { api } from "@/lib/api";
 import { appLinks } from "@/lib/app-links";
-import { requireFeatureFlag } from "@/lib/feature-flags";
 import { InstallActions } from "@/ui/patterns/InstallActions";
 import { layout } from "@/ui/patterns/layout";
 import { ModEyebrow } from "@/ui/patterns/ModHeader";
@@ -13,8 +12,7 @@ import { Badge } from "@/ui/primitives";
 import { color, font, radius, space, text, tracking } from "@/ui/tokens.stylex";
 
 export const Route = createFileRoute("/games/$slug/sets/$setName")({
-  loader: async ({ context, params }) => {
-    await requireFeatureFlag(context.queryClient, "codeMods");
+  loader: async ({ params }) => {
     if (params.slug !== PRIMARY_GAME_SLUG) throw notFound();
     const [game, sets, mods] = await Promise.all([
       parseResponse(api.games[":slug"].$get({ param: { slug: params.slug } })),

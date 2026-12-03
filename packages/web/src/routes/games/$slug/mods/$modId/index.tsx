@@ -13,7 +13,6 @@ import { appLinks } from "@/lib/app-links";
 import { api } from "@/lib/api";
 import { supportLinkLabel } from "@/lib/support-links";
 import { CONTACT_EMAIL } from "@/lib/config";
-import { requireFeatureFlag } from "@/lib/feature-flags";
 import { NETPLAY_LABELS } from "@/lib/format";
 import { CompetitionModBox } from "@/ui/patterns/CompetitionVote";
 import { InstallActions } from "@/ui/patterns/InstallActions";
@@ -29,8 +28,7 @@ import { MakerReleases, type MakerMod } from "../-releases";
 type Listing = InferResponseType<(typeof api)["registry"]["mods"][":id"]["$get"], 200>;
 
 export const Route = createFileRoute("/games/$slug/mods/$modId/")({
-  loader: async ({ context, params }) => {
-    await requireFeatureFlag(context.queryClient, "codeMods");
+  loader: async ({ params }) => {
     if (params.slug !== PRIMARY_GAME_SLUG) throw notFound();
     // The store listing (approved releases, for everyone) and the maker's view
     // (every release, for its maker and moderators); a mod nobody approved yet

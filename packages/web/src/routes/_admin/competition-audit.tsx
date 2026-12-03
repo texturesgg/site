@@ -10,7 +10,6 @@ import {
 } from "@vgskins/shared/competition";
 import { useState } from "react";
 import { api, apiError } from "@/lib/api";
-import { featureFlag } from "@/lib/feature-flags";
 import { EmptyState } from "@/ui/patterns/EmptyState";
 import { Badge, Button, ConfirmDialog, TextAnchor, TextField } from "@/ui/primitives";
 import { color, font, radius, space, text } from "@/ui/tokens.stylex";
@@ -30,9 +29,6 @@ const auditQuery = {
 export const Route = createFileRoute("/_admin/competition-audit")({
   beforeLoad: ({ context }) => {
     if (context.role !== "admin") throw redirect({ to: "/admin" });
-  },
-  loader: async ({ context }) => {
-    if (!(await featureFlag(context.queryClient, "codeMods"))) throw redirect({ to: "/admin" });
   },
   head: () => ({ meta: [{ title: "Competition - textures.gg" }] }),
   component: CompetitionAuditPage,

@@ -36,7 +36,6 @@ import { isModerator, requireAdmin, requireAuth, requireModerator } from "../lib
 import { packApprovedEmbed, sendDiscordWebhook, thumbnailUrl } from "../lib/discord";
 import { moderationResultHtml, sendNotification } from "../lib/email";
 import { displayBlocker } from "../lib/code-mod-class";
-import { codeModsEnabled, requireCodeMods } from "../lib/feature-flags";
 import { deleteComment, dismissReportsOnDeletedTargets } from "../lib/moderation";
 import { releaseNetplay } from "../lib/queries";
 import {
@@ -82,7 +81,6 @@ const app = new Hono<HonoEnv>()
   // Admin dashboard counts
   .get("/stats", requireAuth, requireModerator, async (c) => {
     const db = createDb(c.env.DB);
-    const includeCodeMods = await codeModsEnabled(c.env.FLAGS, c.get("user"));
 
     const [
       [{ pendingPacks }],
@@ -96,13 +94,11 @@ const app = new Hono<HonoEnv>()
         .where(and(eq(packs.status, "pending"), isNull(packs.deletedAt))),
       db.select({ pendingReports: count() }).from(reports).where(eq(reports.status, "pending")),
       db.select({ totalUsers: count() }).from(users),
-      includeCodeMods
-        ? db
-            .select({ pendingCodeModReleases: count() })
-            .from(codeModReleases)
-            .innerJoin(codeMods, eq(codeMods.id, codeModReleases.codeModId))
-            .where(and(eq(codeModReleases.status, "pending"), isNull(codeMods.deletedAt)))
-        : Promise.resolve([{ pendingCodeModReleases: 0 }]),
+      db
+        .select({ pendingCodeModReleases: count() })
+        .from(codeModReleases)
+        .innerJoin(codeMods, eq(codeMods.id, codeModReleases.codeModId))
+        .where(and(eq(codeModReleases.status, "pending"), isNull(codeMods.deletedAt))),
     ]);
 
     return c.json({ pendingPacks, pendingCodeModReleases, pendingReports, totalUsers }, 200);
@@ -116,8 +112,7 @@ const app = new Hono<HonoEnv>()
     async (c) => {
       const db = createDb(c.env.DB);
       const days = Number(c.req.valid("query").days);
-      const includeCodeMods = await codeModsEnabled(c.env.FLAGS, c.get("user"));
-      const data = await loadAdminAnalytics(db, { days, includeCodeMods });
+      const data = await loadAdminAnalytics(db, { days });
       return c.json(data, 200);
     }
   )
@@ -290,7 +285,7 @@ const app = new Hono<HonoEnv>()
   })
   // List code mod releases waiting for review, with whether each author is
   // trusted and how many of their releases were approved and rejected before
-  .get("/code-mods/releases/pending", requireAuth, requireModerator, requireCodeMods, async (c) => {
+  .get("/code-mods/releases/pending", requireAuth, requireModerator, async (c) => {
     const db = createDb(c.env.DB);
     const rows = await db
       .select({
@@ -345,7 +340,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/releases/:id/approve",
     requireAuth,
     requireModerator,
-    requireCodeMods,
     zValidator(
       "json",
       z.object({
@@ -404,7 +398,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/releases/:id/reject",
     requireAuth,
     requireModerator,
-    requireCodeMods,
     zValidator(
       "json",
       z.object({
@@ -451,7 +444,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/releases/:id/withdraw",
     requireAuth,
     requireModerator,
-    requireCodeMods,
     zValidator("param", z.object({ id: z.string().min(1) }), validationHook),
     zValidator("json", withdrawCodeModSchema, validationHook),
     async (c) => {
@@ -488,7 +480,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/releases/:id/restore",
     requireAuth,
     requireModerator,
-    requireCodeMods,
     zValidator("param", z.object({ id: z.string().min(1) }), validationHook),
     async (c) => {
       const user = c.get("user");
@@ -518,7 +509,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/:id/withdraw",
     requireAuth,
     requireModerator,
-    requireCodeMods,
     zValidator("param", z.object({ id: z.string().min(1) }), validationHook),
     zValidator("json", withdrawCodeModSchema, validationHook),
     async (c) => {
@@ -566,7 +556,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/:id/restore",
     requireAuth,
     requireModerator,
-    requireCodeMods,
     zValidator("param", z.object({ id: z.string().min(1) }), validationHook),
     async (c) => {
       const user = c.get("user");
@@ -599,66 +588,54 @@ const app = new Hono<HonoEnv>()
   // Rebuild a code mod release: a failed one is checked again (without the
   // author's daily cap), an approved one builds the layouts it has no
   // succeeded build for
-  .post(
-    "/code-mods/releases/:id/rebuild",
-    requireAuth,
-    requireAdmin,
-    requireCodeMods,
-    async (c) => {
-      const user = c.get("user");
-      const db = createDb(c.env.DB);
-      const releaseId = c.req.param("id");
-      const [release] = await db
-        .select({ status: codeModReleases.status })
-        .from(codeModReleases)
-        .innerJoin(codeMods, eq(codeMods.id, codeModReleases.codeModId))
-        .where(and(eq(codeModReleases.id, releaseId), isNull(codeMods.deletedAt)));
-      if (!release) return c.json({ error: "Release not found" }, 404);
+  .post("/code-mods/releases/:id/rebuild", requireAuth, requireAdmin, async (c) => {
+    const user = c.get("user");
+    const db = createDb(c.env.DB);
+    const releaseId = c.req.param("id");
+    const [release] = await db
+      .select({ status: codeModReleases.status })
+      .from(codeModReleases)
+      .innerJoin(codeMods, eq(codeMods.id, codeModReleases.codeModId))
+      .where(and(eq(codeModReleases.id, releaseId), isNull(codeMods.deletedAt)));
+    if (!release) return c.json({ error: "Release not found" }, 404);
 
-      logger.info({ userId: user.id, releaseId, status: release.status }, "Rebuilding release");
-      if (release.status === "approved") {
-        if (!(await startModBuild(c.env, { type: "approved", release: releaseId }))) {
-          return c.json({ error: "The build could not start; try again" }, 503);
-        }
-        return c.json({ success: true, status: "approved" }, 200);
-      }
-      // Of two rebuilds at once, one moves the release and starts the run.
-      const moved = await transitionRelease(db, releaseId, {
-        from: ["failed"],
-        to: "processing",
-        set: { error: null },
-      });
-      if (!moved) return c.json({ error: "Only a failed or approved release rebuilds" }, 409);
-      if (!(await startModBuild(c.env, { type: "check", release: releaseId }))) {
-        await transitionRelease(db, releaseId, {
-          from: ["processing"],
-          to: "failed",
-          set: { error: "the rebuild could not start" },
-        });
+    logger.info({ userId: user.id, releaseId, status: release.status }, "Rebuilding release");
+    if (release.status === "approved") {
+      if (!(await startModBuild(c.env, { type: "approved", release: releaseId }))) {
         return c.json({ error: "The build could not start; try again" }, 503);
       }
-      return c.json({ success: true, status: "processing" }, 200);
+      return c.json({ success: true, status: "approved" }, 200);
     }
-  )
+    // Of two rebuilds at once, one moves the release and starts the run.
+    const moved = await transitionRelease(db, releaseId, {
+      from: ["failed"],
+      to: "processing",
+      set: { error: null },
+    });
+    if (!moved) return c.json({ error: "Only a failed or approved release rebuilds" }, 409);
+    if (!(await startModBuild(c.env, { type: "check", release: releaseId }))) {
+      await transitionRelease(db, releaseId, {
+        from: ["processing"],
+        to: "failed",
+        set: { error: "the rebuild could not start" },
+      });
+      return c.json({ error: "The build could not start; try again" }, 503);
+    }
+    return c.json({ success: true, status: "processing" }, 200);
+  })
   // Whether a release can be a display mod, and why not: the review's
   // "Display only" box
-  .get(
-    "/code-mods/releases/:id/display",
-    requireAuth,
-    requireModerator,
-    requireCodeMods,
-    async (c) => {
-      const db = createDb(c.env.DB);
-      const releaseId = c.req.param("id");
-      const [release] = await db
-        .select({ class: codeModReleases.class })
-        .from(codeModReleases)
-        .where(eq(codeModReleases.id, releaseId));
-      if (!release) return c.json({ error: "Release not found" }, 404);
-      const why = await displayBlocker(db, releaseId);
-      return c.json({ class: release.class, allowed: why === null, why }, 200);
-    }
-  )
+  .get("/code-mods/releases/:id/display", requireAuth, requireModerator, async (c) => {
+    const db = createDb(c.env.DB);
+    const releaseId = c.req.param("id");
+    const [release] = await db
+      .select({ class: codeModReleases.class })
+      .from(codeModReleases)
+      .where(eq(codeModReleases.id, releaseId));
+    if (!release) return c.json({ error: "Release not found" }, 404);
+    const why = await displayBlocker(db, releaseId);
+    return c.json({ class: release.class, allowed: why === null, why }, 200);
+  })
   // Set an approved release's class without another review: "display" (checked
   // as review checks it), "offline", or none. Its builds that don't carry the
   // class are built again, so its packages record it.
@@ -666,7 +643,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/releases/:id/class",
     requireAuth,
     requireAdmin,
-    requireCodeMods,
     zValidator(
       "json",
       z.object({ class: z.enum(["display", "offline"]).nullable() }),
@@ -712,7 +688,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/:id/publisher",
     requireAuth,
     requireAdmin,
-    requireCodeMods,
     zValidator(
       "json",
       z.object({ name: z.string().trim().min(1).max(80).nullable(), official: z.boolean() }),
@@ -739,7 +714,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/sets/:name",
     requireAuth,
     requireAdmin,
-    requireCodeMods,
     zValidator("param", z.object({ name: codeModSetNameSchema }), validationHook),
     zValidator("json", putCodeModSetSchema, validationHook),
     async (c) => {
@@ -834,7 +808,6 @@ const app = new Hono<HonoEnv>()
     "/code-mods/sets/:name",
     requireAuth,
     requireAdmin,
-    requireCodeMods,
     zValidator("param", z.object({ name: codeModSetNameSchema }), validationHook),
     async (c) => {
       const user = c.get("user");

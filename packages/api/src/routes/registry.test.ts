@@ -12,7 +12,7 @@ import {
 import { eq, inArray } from "drizzle-orm";
 import { registrySetSchema } from "@vgskins/shared";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { signIn } from "../test/session";
 import type { HonoEnv } from "../types";
 import adminRoutes from "./admin";
@@ -131,7 +131,6 @@ async function catalog(layout: string): Promise<Catalog> {
 }
 
 beforeAll(async () => {
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   admin = await signIn(db, "admin", "admin");
   player = await signIn(db, "player");
   await signIn(db, "owner");

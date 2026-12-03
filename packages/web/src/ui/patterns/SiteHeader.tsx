@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { createLink, Link } from "@tanstack/react-router";
 import { type ComponentProps, type Ref, useState } from "react";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { MenuIcon, UploadIcon } from "../icons";
 import {
   Button,
@@ -140,7 +139,6 @@ type SiteHeaderProps = {
 
 export function SiteHeader({ user, isLoading, onSignIn, onSignOut }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const codeMods = useFeatureFlag("codeMods");
   const canModerate = user?.role === "moderator" || user?.role === "admin";
   const close = () => setMenuOpen(false);
 
@@ -165,11 +163,9 @@ export function SiteHeader({ user, isLoading, onSignIn, onSignOut }: SiteHeaderP
             <NavLink to="/docs/mods" activeOptions={{ exact: false, includeSearch: false }}>
               Docs
             </NavLink>
-            {codeMods && (
-              <NavLink to="/advent-2026" activeOptions={{ exact: false, includeSearch: false }}>
-                Advent
-              </NavLink>
-            )}
+            <NavLink to="/advent-2026" activeOptions={{ exact: false, includeSearch: false }}>
+              Advent
+            </NavLink>
           </nav>
         </div>
 
@@ -224,25 +220,21 @@ export function SiteHeader({ user, isLoading, onSignIn, onSignOut }: SiteHeaderP
             >
               <nav aria-label="Main" {...stylex.props(styles.sheetNav)}>
                 <SheetLink to="/games/$slug" params={{ slug: PRIMARY_GAME_SLUG }} onClick={close}>
-                  {codeMods ? "Textures" : "Explore"}
+                  Textures
                 </SheetLink>
-                {codeMods && (
-                  <>
-                    <SheetLink
-                      to="/games/$slug/mods"
-                      params={{ slug: PRIMARY_GAME_SLUG }}
-                      onClick={close}
-                    >
-                      Mods
-                    </SheetLink>
-                    <SheetLink to="/advent-2026" onClick={close}>
-                      Advent of Mods
-                    </SheetLink>
-                    <SheetLink to="/competition" onClick={close}>
-                      Mod competition
-                    </SheetLink>
-                  </>
-                )}
+                <SheetLink
+                  to="/games/$slug/mods"
+                  params={{ slug: PRIMARY_GAME_SLUG }}
+                  onClick={close}
+                >
+                  Mods
+                </SheetLink>
+                <SheetLink to="/advent-2026" onClick={close}>
+                  Advent of Mods
+                </SheetLink>
+                <SheetLink to="/competition" onClick={close}>
+                  Mod competition
+                </SheetLink>
                 <SheetLink to="/tools" onClick={close}>
                   Tools
                 </SheetLink>

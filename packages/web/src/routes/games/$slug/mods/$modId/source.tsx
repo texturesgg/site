@@ -4,7 +4,6 @@ import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-ro
 import { PRIMARY_GAME_SLUG } from "@vgskins/shared";
 import { parseResponse } from "hono/client";
 import { api, apiError } from "@/lib/api";
-import { requireFeatureFlag } from "@/lib/feature-flags";
 import { EmptyState } from "@/ui/patterns/EmptyState";
 import { layout } from "@/ui/patterns/layout";
 import { ModEyebrow } from "@/ui/patterns/ModHeader";
@@ -18,8 +17,7 @@ export const Route = createFileRoute("/games/$slug/mods/$modId/source")({
     release: typeof search.release === "string" ? search.release : undefined,
     path: typeof search.path === "string" && search.path ? search.path : undefined,
   }),
-  loader: async ({ context, params }) => {
-    await requireFeatureFlag(context.queryClient, "codeMods");
+  loader: async ({ params }) => {
     if (params.slug !== PRIMARY_GAME_SLUG) throw notFound();
     const res = await api["code-mods"][":slug"].$get({ param: { slug: params.modId } });
     if (!res.ok) throw notFound();

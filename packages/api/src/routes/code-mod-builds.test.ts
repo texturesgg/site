@@ -2,7 +2,7 @@ import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:
 import { codeModReleases, codeMods, createDb, games, users } from "@vgskins/db";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { signIn } from "../test/session";
 import type { HonoEnv } from "../types";
 import adminRoutes from "./admin";
@@ -65,7 +65,6 @@ async function status(id: string) {
 }
 
 beforeAll(async () => {
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   moderator = await signIn(db, "moderator", "moderator");
   admin = await signIn(db, "admin", "admin");
   await signIn(db, "author");

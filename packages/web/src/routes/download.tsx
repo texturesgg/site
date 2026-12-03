@@ -8,7 +8,6 @@ import {
   StudioRelease,
 } from "@vgskins/shared/studio-release";
 import { ASSETS_URL, DISCORD_URL } from "@/lib/config";
-import { featureFlag, useFeatureFlag } from "@/lib/feature-flags";
 import { DownloadIcon } from "@/ui/icons";
 import { Article, ArticleSection, Code, Strong } from "@/ui/patterns/Article";
 import { CommandBar } from "@/ui/patterns/InstallActions";
@@ -16,7 +15,6 @@ import { layout } from "@/ui/patterns/layout";
 import { PageHeader } from "@/ui/patterns/PageHeader";
 import { AnchorButton, TextAnchor, TextLink } from "@/ui/primitives";
 import { color, font, radius, space, text } from "@/ui/tokens.stylex";
-import { CurrentDownload } from "./-download-current";
 
 /** The platforms the page lists, and what the app needs on each when the release doesn't say. */
 const PLATFORMS: { id: StudioPlatform; name: string }[] = [
@@ -45,21 +43,15 @@ const megabytes = (bytes: number) => `${Math.max(0.1, bytes / 1_000_000).toFixed
 
 export const Route = createFileRoute("/download")({
   loader: async ({ context }) => {
-    // A flag that can't be read leaves the page as it is with the flag off.
-    const codeMods = await featureFlag(context.queryClient, "codeMods").catch(() => false);
-    if (codeMods) {
-      await context.queryClient.ensureQueryData(studioReleaseQuery);
-    }
-    return { codeMods };
+    await context.queryClient.ensureQueryData(studioReleaseQuery);
   },
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
       { title: "Download the app - textures.gg" },
       {
         name: "description",
-        content: loaderData?.codeMods
-          ? "Get the textures.gg app to install Melee skins in Slippi and play tgg-melee with mods."
-          : "Get the textures.gg app to put skins into the Melee you play on Slippi.",
+        content:
+          "Get the textures.gg app to install Melee skins in Slippi and play tgg-melee with mods.",
       },
     ],
   }),
@@ -97,12 +89,8 @@ const styles = stylex.create({
   others: { display: "flex", gap: space.sm, fontSize: text.sm },
 });
 
+/** The download page from studio/latest.json. */
 function Download() {
-  return useFeatureFlag("codeMods") ? <AppDownload /> : <CurrentDownload />;
-}
-
-/** The download page from studio/latest.json, for viewers with code mods on. */
-function AppDownload() {
   const { data: release } = useQuery(studioReleaseQuery);
   const has = (platform: StudioPlatform) => (release?.assets[platform]?.length ?? 0) > 0;
   return (

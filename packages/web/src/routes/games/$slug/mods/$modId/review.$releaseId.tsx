@@ -6,7 +6,6 @@ import { type InferResponseType, parseResponse } from "hono/client";
 import { type ReactNode, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { api, apiError } from "@/lib/api";
-import { requireFeatureFlag } from "@/lib/feature-flags";
 import { NETPLAY_LABELS } from "@/lib/format";
 import { DisplayOnly } from "@/ui/patterns/DisplayOnly";
 import { EmptyState } from "@/ui/patterns/EmptyState";
@@ -23,8 +22,7 @@ type Listing = InferResponseType<
 >["release"];
 
 export const Route = createFileRoute("/games/$slug/mods/$modId/review/$releaseId")({
-  loader: async ({ context, params }) => {
-    await requireFeatureFlag(context.queryClient, "codeMods");
+  loader: async ({ params }) => {
     if (params.slug !== PRIMARY_GAME_SLUG) throw notFound();
     const id = { param: { id: params.releaseId } };
     const [modRes, diffRes, listingRes] = await Promise.all([

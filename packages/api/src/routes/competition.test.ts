@@ -97,7 +97,6 @@ let admin: string;
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(OPENS + 10 * DAY);
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   maker = await signIn(db, "maker");
   rival = await signIn(db, "rival");
   voter = await signIn(db, "voter");

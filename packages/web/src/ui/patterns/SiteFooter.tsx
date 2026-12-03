@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
 import { DISCORD_URL, GITHUB_URL } from "@/lib/config";
-import { useFeatureFlag } from "@/lib/feature-flags";
 import { createLink } from "@tanstack/react-router";
 import type { ComponentProps, Ref } from "react";
 import { color, radius, space, text } from "../tokens.stylex";
@@ -51,22 +50,13 @@ function FooterAnchor({
 const FooterLink = createLink(FooterAnchor);
 
 export function SiteFooter() {
-  const codeMods = useFeatureFlag("codeMods");
   return (
     <footer {...stylex.props(styles.footer)}>
       <div {...stylex.props(layout.container, styles.inner)}>
-        <p>
-          {codeMods
-            ? "textures.gg, a community archive of Melee skins and mods"
-            : "textures.gg, a community archive of Super Smash Bros. Melee textures"}
-        </p>
+        <p>textures.gg, a community archive of Melee skins and mods</p>
         <nav aria-label="Footer" {...stylex.props(styles.nav)}>
-          {codeMods && (
-            <>
-              <FooterLink to="/advent-2026">Advent</FooterLink>
-              <FooterLink to="/competition">Competition</FooterLink>
-            </>
-          )}
+          <FooterLink to="/advent-2026">Advent</FooterLink>
+          <FooterLink to="/competition">Competition</FooterLink>
           <FooterLink to="/tools">Tools</FooterLink>
           <FooterLink to="/docs/mods">Docs</FooterLink>
           <FooterLink to="/faq">FAQ</FooterLink>

@@ -3,7 +3,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { featureFlag, useFeatureFlag } from "@/lib/feature-flags";
 import { CreatorCard } from "@/ui/patterns/CreatorCard";
 import { DecemberEvents } from "@/ui/patterns/DecemberEvents";
 import { layout } from "@/ui/patterns/layout";
@@ -29,9 +28,8 @@ async function settled<T>(request: Promise<T>): Promise<T | undefined> {
 export const Route = createFileRoute("/")({
   // The games are the page; the counts and rails are extras, so one that
   // fails is left out instead of taking the page down.
-  loader: async ({ context }) => {
-    const codeModsPromise = featureFlag(context.queryClient, "codeMods").catch(() => false);
-    const [games, stats, trending, newest, favorites, creators, codeMods, sets, registryMods] =
+  loader: async () => {
+    const [games, stats, trending, newest, favorites, creators, sets, registryMods] =
       await Promise.all([
         parseResponse(api.games.$get()),
         settled(parseResponse(api.stats.$get())),
@@ -41,18 +39,10 @@ export const Route = createFileRoute("/")({
         ),
         settled(parseResponse(api.packs.$get({ query: { pageSize: RAIL_SIZE, sortBy: "top" } }))),
         settled(parseResponse(api.users["top-creators"].$get({ query: {} }))),
-        codeModsPromise,
-        codeModsPromise.then((on) =>
-          on ? settled(parseResponse(api.registry.sets.$get())) : undefined
-        ),
-        codeModsPromise.then((on) =>
-          on
-            ? settled(parseResponse(api.registry.mods.$get({ query: { pageSize: "100" } })))
-            : undefined
-        ),
+        settled(parseResponse(api.registry.sets.$get())),
+        settled(parseResponse(api.registry.mods.$get({ query: { pageSize: "100" } }))),
       ]);
     return {
-      codeMods,
       stats,
       // Largest catalog first; it is the default destination for search and "See all".
       games: [...games].sort((a, b) => b.packCount - a.packCount),
@@ -65,18 +55,15 @@ export const Route = createFileRoute("/")({
       modCount: registryMods?.total ?? 0,
     };
   },
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
       {
-        title: loaderData?.codeMods
-          ? "textures.gg - Melee Textures, Custom Skins & Code Mods"
-          : "textures.gg - SSBM Texture Mods, Custom Skins & HD Costumes",
+        title: "textures.gg - Melee Textures, Custom Skins & Code Mods",
       },
       {
         name: "description",
-        content: loaderData?.codeMods
-          ? "Browse Super Smash Bros. Melee texture packs, custom skins, and Luau/C code mods for tgg-melee. Free downloads and community uploads."
-          : "Browse thousands of Super Smash Bros. Melee texture mods, custom character skins, and stage retextures. Free downloads and community uploads.",
+        content:
+          "Browse Super Smash Bros. Melee texture packs, custom skins, and Luau/C code mods for tgg-melee. Free downloads and community uploads.",
       },
     ],
   }),
@@ -163,19 +150,8 @@ const styles = stylex.create({
 // ─── Page ───────────────────────────────────────────────────────
 
 function HomePage() {
-  const {
-    codeMods: loadedCodeMods,
-    stats,
-    games,
-    trending,
-    newest,
-    favorites,
-    creators,
-    sets,
-    registryMods,
-    modCount,
-  } = Route.useLoaderData();
-  const codeMods = useFeatureFlag("codeMods") || loadedCodeMods;
+  const { stats, games, trending, newest, favorites, creators, sets, registryMods, modCount } =
+    Route.useLoaderData();
   const primary = games[0];
   const gameNames = games.map((game) => game.name);
 
@@ -189,12 +165,8 @@ function HomePage() {
   return (
     <div {...stylex.props(layout.container, layout.page, styles.page)}>
       <PageHeader
-        title={codeMods ? "Textures, skins, and code mods" : "Texture mods and custom skins"}
-        description={
-          codeMods
-            ? `Community texture packs, custom skins, and Luau/C code mods for ${listNames(gameNames)}.`
-            : `A community archive for ${listNames(gameNames)}.`
-        }
+        title="Textures, skins, and code mods"
+        description={`Community texture packs, custom skins, and Luau/C code mods for ${listNames(gameNames)}.`}
       >
         <div {...stylex.props(styles.heroBody)}>
           {primary && <HomeSearch gameSlug={primary.slug} gameName={primary.name} />}
@@ -208,7 +180,7 @@ function HomePage() {
                 {stats.creatorCount.toLocaleString("en-US")}
               </span>{" "}
               creators
-              {codeMods && modCount > 0 && (
+              {modCount > 0 && (
                 <>
                   {" · "}
                   <span {...stylex.props(styles.statValue)}>
@@ -222,9 +194,9 @@ function HomePage() {
         </div>
       </PageHeader>
 
-      {codeMods && <DecemberEvents />}
+      <DecemberEvents />
 
-      {codeMods && primary && sets.length > 0 && (
+      {primary && sets.length > 0 && (
         <section aria-labelledby="sets-heading" {...stylex.props(styles.group)}>
           <div {...stylex.props(styles.railHead)}>
             <h2 id="sets-heading" {...stylex.props(styles.sectionTitle)}>
@@ -319,16 +291,14 @@ function HomePage() {
       <aside aria-labelledby="newcomer-heading" {...stylex.props(styles.newcomer)}>
         <div {...stylex.props(styles.newcomerText)}>
           <h2 id="newcomer-heading" {...stylex.props(styles.newcomerTitle)}>
-            {codeMods ? "New to textures.gg?" : "New to texture mods?"}
+            New to textures.gg?
           </h2>
           <p {...stylex.props(styles.newcomerBody)}>
-            {codeMods
-              ? "Install skins into Slippi or play tgg-melee with mods in the desktop app."
-              : "Learn how to install a skin, or let the desktop app do it for you."}
+            Install skins into Slippi or play tgg-melee with mods in the desktop app.
           </p>
         </div>
         <div {...stylex.props(styles.newcomerActions)}>
-          {codeMods && primary && (
+          {primary && (
             <ButtonLink to="/games/$slug/mods" params={{ slug: primary.slug }} variant="secondary">
               Browse mods
             </ButtonLink>

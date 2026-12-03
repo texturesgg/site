@@ -44,7 +44,6 @@ type ModPage = {
 };
 
 beforeAll(async () => {
-  vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(false);
   owner = await signIn(db, "owner");
   stranger = await signIn(db, "stranger");
   moderator = await signIn(db, "moderator", "moderator");
@@ -100,7 +99,7 @@ beforeAll(async () => {
   }
 });
 
-it("anyone reads a mod and its approved releases, with the flag off", async () => {
+it("anyone reads a mod and its approved releases", async () => {
   const list = await request("");
   expect(list.status).toBe(200);
   expect(((await list.json()) as { items: { slug: string }[] }).items).toMatchObject([
@@ -119,11 +118,6 @@ it("anyone reads a mod and its approved releases, with the flag off", async () =
 
   const mine = (await (await request("/me.mod", { headers: { cookie: owner } })).json()) as ModPage;
   expect(mine.releases.map((release) => release.version).sort()).toEqual(["1.0.0", "1.1.0"]);
-
-  // Publishing stays behind the flag.
-  expect(
-    (await request("/me.mod/push-token", { method: "POST", headers: { cookie: owner } })).status
-  ).toBe(404);
 });
 
 it("labels each build with its layout's system and port version", async () => {
@@ -153,7 +147,6 @@ it("shows a reject's reason to the mod's owner and moderators only", async () =>
     createdAt: NOW,
     updatedAt: NOW,
   });
-  const flags = vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   const reject = (reason: string) =>
     app.request(
       "/api/admin/code-mods/releases/1.2.0/reject",
@@ -167,7 +160,6 @@ it("shows a reject's reason to the mod's owner and moderators only", async () =>
     );
   expect((await reject("x".repeat(1001))).status).toBe(400);
   expect((await reject("  Hooks a function it doesn't need.  ")).status).toBe(200);
-  flags.mockResolvedValue(false);
 
   const reasonFor = async (cookie: string) => {
     const page = (await (await request("/me.mod", { headers: { cookie } })).json()) as ModPage;
@@ -179,21 +171,18 @@ it("shows a reject's reason to the mod's owner and moderators only", async () =>
 });
 
 it("keeps ids starting with skin. for skins", async () => {
-  const flags = vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   const create = vi.spyOn(env.MOD_SOURCES, "create");
   const response = await request("", {
     method: "POST",
     headers: { cookie: owner, "content-type": "application/json" },
     body: JSON.stringify({ slug: "skin.plfx", name: "Fox" }),
   });
-  flags.mockResolvedValue(false);
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({ error: "Ids starting with skin. are kept for skins" });
   expect(create).not.toHaveBeenCalled();
 });
 
 it("keeps ids starting with tgg. for the official account, by id not name", async () => {
-  const flags = vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   // An account that took the official account's old user name isn't it.
   const impostor = await signIn(db, "impostor");
   await db.update(users).set({ name: "tgg_admin" }).where(eq(users.id, "impostor"));
@@ -219,7 +208,6 @@ it("keeps ids starting with tgg. for the official account, by id not name", asyn
   expect((await post(official)).status).not.toBe(400);
   expect(create).toHaveBeenCalledOnce();
   create.mockRestore();
-  flags.mockResolvedValue(false);
 });
 
 it("marks a release display only when its library rewrites no input", async () => {
@@ -251,7 +239,6 @@ it("marks a release display only when its library rewrites no input", async () =
       createdAt: NOW,
     });
   }
-  const flags = vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   const workflow = { create: vi.fn(async () => ({ id: "run" })) } as unknown as Workflow;
   const approve = (id: string) =>
     app.request(
@@ -270,7 +257,6 @@ it("marks a release display only when its library rewrites no input", async () =
     error: "It can't be a display mod: it rewrites input (the pad_read event)",
   });
   expect((await approve("2.1.0")).status).toBe(200);
-  flags.mockResolvedValue(false);
 
   const page = (await (await request("/me.mod")).json()) as {
     releases: { version: string; class: string | null }[];
@@ -307,7 +293,6 @@ it("sets an approved release's class without another review, and builds it again
       createdAt: NOW,
     });
   }
-  const flags = vi.spyOn(env.FLAGS, "getBooleanValue").mockResolvedValue(true);
   const workflow = { create: vi.fn(async () => ({ id: "run" })) } as unknown as Workflow;
   const setClass = (id: string, value: string | null, cookie = admin) =>
     app.request(
@@ -347,5 +332,4 @@ it("sets an approved release's class without another review, and builds it again
   expect((await setClass("3.2.0", null)).status).toBe(200);
   expect(await stored("3.2.0")).toBeNull();
   expect(workflow.create).toHaveBeenCalledTimes(3);
-  flags.mockResolvedValue(false);
 });
