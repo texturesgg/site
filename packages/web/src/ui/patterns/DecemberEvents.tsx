@@ -56,9 +56,18 @@ const styles = stylex.create({
   cta: { fontSize: text.sm, fontWeight: 600, color: color.accentText, whiteSpace: "nowrap" },
 });
 
+/** End of the December 2026 Advent & competition showcase (end of Dec 25 Pacific). */
+const DECEMBER_EVENTS_END = "2026-12-26T08:00:00.000Z";
+
+/** Whether the December events cards are in season at `now` (ms). */
+export function isDecemberEventsVisible(now: number = Date.now()): boolean {
+  return now >= Date.parse(COMPETITION.eligibleFrom) && now < Date.parse(DECEMBER_EVENTS_END);
+}
+
 /** Home-page spotlight for Advent of Mods 2026 and the $500 mod competition. */
 export function DecemberEvents() {
   const now = Date.now();
+  if (!isDecemberEventsVisible(now)) return null;
   const unlockedDays = ADVENT_DAYS_META.filter((entry) => isDayUnlocked(entry, now));
   const latestPublished = unlockedDays
     .filter((entry): entry is PublishedAdventDayMeta => entry.published)

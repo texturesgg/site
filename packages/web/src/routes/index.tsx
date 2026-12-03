@@ -9,7 +9,7 @@ import { layout } from "@/ui/patterns/layout";
 import { PackRail, Rail } from "@/ui/patterns/PackRail";
 import { PageHeader } from "@/ui/patterns/PageHeader";
 import { SetGrid } from "@/ui/patterns/SetCard";
-import { ButtonLink, SearchField } from "@/ui/primitives";
+import { ButtonLink, SearchField, TextLink } from "@/ui/primitives";
 import { shared } from "@/ui/primitives/shared";
 import { color, font, radius, space, text, tracking } from "@/ui/tokens.stylex";
 
@@ -84,6 +84,7 @@ const styles = stylex.create({
   // Browsing rows sit closer together than page sections so they read as one group.
   rails: { display: "flex", flexDirection: "column", gap: space.xl },
   heroBody: { display: "flex", flexDirection: "column", gap: space.sm },
+  heroActions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.xs },
   search: { maxWidth: "640px" },
   stats: { margin: 0, fontSize: text.md, color: color.muted },
   statValue: { fontFamily: font.mono, color: color.text },
@@ -125,12 +126,15 @@ const styles = stylex.create({
     fontSize: text.lg,
     fontWeight: 700,
   },
-  newcomer: {
+  actionsGrid: {
+    display: "grid",
+    gridTemplateColumns: { default: "1fr", [WIDE]: "repeat(2, minmax(0, 1fr))" },
+    gap: space.sm,
+  },
+  actionCard: {
     display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.md,
+    flexDirection: "column",
+    gap: space.sm,
     padding: { default: space.md, [WIDE]: space.lg },
     borderRadius: radius.lg,
     borderWidth: "1px",
@@ -138,10 +142,15 @@ const styles = stylex.create({
     borderColor: color.line,
     backgroundColor: color.surface,
   },
-  newcomerText: { display: "flex", flexDirection: "column", gap: space.xxs },
-  newcomerTitle: { margin: 0, fontSize: text.xl, fontWeight: 700 },
-  newcomerBody: { margin: 0, fontSize: text.md, color: color.muted },
-  newcomerActions: { display: "flex", flexWrap: "wrap", gap: space.xs },
+  actionTitle: { margin: 0, fontSize: text.xl, fontWeight: 800, letterSpacing: tracking.tight },
+  actionBody: { margin: 0, fontSize: text.md, lineHeight: 1.5, color: color.muted },
+  actionLinks: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.md,
+    marginTop: "auto",
+  },
   skeleton: { borderRadius: radius.lg, backgroundColor: color.surface },
   skeletonHero: { height: "280px" },
   skeletonRails: { height: "360px" },
@@ -170,6 +179,23 @@ function HomePage() {
       >
         <div {...stylex.props(styles.heroBody)}>
           {primary && <HomeSearch gameSlug={primary.slug} gameName={primary.name} />}
+          <div {...stylex.props(styles.heroActions)}>
+            <ButtonLink to="/download" variant="primary">
+              Get app &amp; tgg-melee
+            </ButtonLink>
+            <ButtonLink to="/tools/blender" variant="secondary">
+              tgg-blender
+            </ButtonLink>
+            {primary && (
+              <ButtonLink
+                to="/games/$slug/mods"
+                params={{ slug: primary.slug }}
+                variant="secondary"
+              >
+                Browse mods
+              </ButtonLink>
+            )}
+          </div>
           {stats && (
             <p {...stylex.props(styles.stats)}>
               <span {...stylex.props(styles.statValue)}>
@@ -288,29 +314,39 @@ function HomePage() {
         </div>
       )}
 
-      <aside aria-labelledby="newcomer-heading" {...stylex.props(styles.newcomer)}>
-        <div {...stylex.props(styles.newcomerText)}>
-          <h2 id="newcomer-heading" {...stylex.props(styles.newcomerTitle)}>
-            New to textures.gg?
-          </h2>
-          <p {...stylex.props(styles.newcomerBody)}>
-            Install skins into Slippi or play tgg-melee with mods in the desktop app.
-          </p>
+      <section aria-labelledby="play-build-heading" {...stylex.props(styles.group)}>
+        <h2 id="play-build-heading" {...stylex.props(styles.sectionTitle)}>
+          Play &amp; build
+        </h2>
+        <div {...stylex.props(styles.actionsGrid)}>
+          <article {...stylex.props(styles.actionCard)}>
+            <h3 {...stylex.props(styles.actionTitle)}>Desktop app &amp; tgg-melee</h3>
+            <p {...stylex.props(styles.actionBody)}>
+              Put custom skins into Slippi, or launch tgg-melee with competitive rules, training
+              drills, and rollback netplay.
+            </p>
+            <div {...stylex.props(styles.actionLinks)}>
+              <ButtonLink to="/download" variant="secondary">
+                Download the app
+              </ButtonLink>
+              <TextLink to="/guides">Install guides</TextLink>
+            </div>
+          </article>
+          <article {...stylex.props(styles.actionCard)}>
+            <h3 {...stylex.props(styles.actionTitle)}>tgg-blender</h3>
+            <p {...stylex.props(styles.actionBody)}>
+              Open, edit, and export Melee .dat fighters and stages in Blender with MEP-1
+              cosmetic-safety checks and live hot-reload.
+            </p>
+            <div {...stylex.props(styles.actionLinks)}>
+              <ButtonLink to="/tools/blender" variant="secondary">
+                Get tgg-blender
+              </ButtonLink>
+              <TextLink to="/tools">All tools</TextLink>
+            </div>
+          </article>
         </div>
-        <div {...stylex.props(styles.newcomerActions)}>
-          {primary && (
-            <ButtonLink to="/games/$slug/mods" params={{ slug: primary.slug }} variant="secondary">
-              Browse mods
-            </ButtonLink>
-          )}
-          <ButtonLink to="/guides" variant="secondary">
-            Install guide
-          </ButtonLink>
-          <ButtonLink to="/download" variant="primary">
-            Get the app
-          </ButtonLink>
-        </div>
-      </aside>
+      </section>
     </div>
   );
 }
