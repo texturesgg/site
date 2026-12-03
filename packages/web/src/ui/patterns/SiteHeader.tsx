@@ -155,22 +155,21 @@ export function SiteHeader({ user, isLoading, onSignIn, onSignOut }: SiteHeaderP
             <NavLink
               to="/games/$slug"
               params={{ slug: PRIMARY_GAME_SLUG }}
-              activeOptions={{ exact: true, includeSearch: false }}
+              activeOptions={{ exact: false, includeSearch: false }}
             >
-              {codeMods ? "Textures" : "Explore"}
+              Explore
+            </NavLink>
+            <NavLink to="/tools" activeOptions={{ exact: false, includeSearch: false }}>
+              Tools
+            </NavLink>
+            <NavLink to="/docs/mods" activeOptions={{ exact: false, includeSearch: false }}>
+              Docs
             </NavLink>
             {codeMods && (
-              <>
-                <NavLink to="/games/$slug/mods" params={{ slug: PRIMARY_GAME_SLUG }}>
-                  Mods
-                </NavLink>
-                <NavLink to="/advent-2026">Advent</NavLink>
-                <NavLink to="/competition">Competition</NavLink>
-              </>
+              <NavLink to="/advent-2026" activeOptions={{ exact: false, includeSearch: false }}>
+                Advent
+              </NavLink>
             )}
-            <NavLink to="/docs/mods">Docs</NavLink>
-            <NavLink to="/guides">Install</NavLink>
-            <NavLink to="/download">App</NavLink>
           </nav>
         </div>
 
@@ -244,14 +243,20 @@ export function SiteHeader({ user, isLoading, onSignIn, onSignOut }: SiteHeaderP
                     </SheetLink>
                   </>
                 )}
-                <SheetLink to="/docs/mods" onClick={close}>
-                  Mod docs
+                <SheetLink to="/tools" onClick={close}>
+                  Tools
                 </SheetLink>
-                <SheetLink to="/guides" onClick={close}>
-                  Install guide
+                <SheetLink to="/tools/blender" onClick={close}>
+                  tgg-blender
                 </SheetLink>
                 <SheetLink to="/download" onClick={close}>
                   Desktop app
+                </SheetLink>
+                <SheetLink to="/guides" onClick={close}>
+                  Install guides
+                </SheetLink>
+                <SheetLink to="/docs/mods" onClick={close}>
+                  Docs
                 </SheetLink>
                 <SheetLink to="/faq" onClick={close}>
                   FAQ

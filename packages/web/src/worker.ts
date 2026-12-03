@@ -530,6 +530,16 @@ export async function handleCard(
 }
 
 const STATIC_OG: Readonly<Record<string, Omit<OgData, "url">>> = {
+  "/tools": {
+    title: "Tools - textures.gg",
+    description:
+      "Open-source tools, install guides, and libraries for creating and playing Super Smash Bros. Melee skins and mods.",
+  },
+  "/tools/blender": {
+    title: "tgg-blender - Blender extension for Melee .dat & live hot-reload - textures.gg",
+    description:
+      "MIT-licensed Blender 4.2+ / 5.x extension for importing, rigging, verifying (MEP-1), and live hot-reloading Melee .dat models into tgg-melee.",
+  },
   "/download": {
     title: "Download the app - textures.gg",
     description: "Get the textures.gg desktop app for Melee skins and mods.",
@@ -684,6 +694,8 @@ export function buildSitemapXml(data: PublicSitemap): string {
 
   // Static pages
   entry(`${BASE}/`, "1.0");
+  entry(`${BASE}/tools`, "0.8");
+  entry(`${BASE}/tools/blender`, "0.8");
   entry(`${BASE}/download`, "0.7");
   entry(`${BASE}/guides`, "0.6");
   entry(`${BASE}/faq`, "0.5");
